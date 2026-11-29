@@ -6,7 +6,7 @@ docker compose version       # doit afficher : Docker Compose version v2.x
 
 git clone -b participants https://github.com/formations2026/formation-spark-ml.git
 cd formation-spark-ml
-cd installations/03-docker-desktop
+cd jour1/installations/03-docker-desktop
 
 docker compose build                                         # une seule fois, 5 a 10 minutes ; fin : Image formation-spark4:local Built
 docker compose run --rm spark python scripts/check_env.py    # toutes les lignes en ✔, fin : Tout est pret pour la formation !

@@ -1,10 +1,10 @@
 # Prépare un terminal pour la formation : Spark 4 du .venv, à la racine du dépôt.
 # À « sourcer » dans chaque nouveau terminal, depuis le dossier du dépôt :
-#     source installations/02-linux-wsl2/ouvrir-terminal-spark4.sh
+#     source jour1/installations/02-linux-wsl2/ouvrir-terminal-spark4.sh
 #     spark-shell
-_racine="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/../.." && pwd)"
+_racine="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/../../.." && pwd)"
 if [ ! -x "$_racine/.venv/bin/python" ]; then
-  echo "L'environnement .venv est absent. Lancez d'abord : bash installations/02-linux-wsl2/installer-spark4.sh"
+  echo "L'environnement .venv est absent. Lancez d'abord : bash jour1/installations/02-linux-wsl2/installer-spark4.sh"
 else
   cd "$_racine" || return
   # shellcheck disable=SC1091

@@ -10,7 +10,7 @@ le dépôt sur votre poste, et la vérification `check_env.py` au vert.
 | **3 – Docker Desktop** | Vous ne voulez rien installer d'autre que Docker (Windows, macOS, Linux) | Trois commandes `docker compose` | [03-docker-desktop](03-docker-desktop/) |
 
 Vous préférez tout faire à la main, étape par étape, ou vous êtes sous macOS sans Docker ?
-Suivez le guide [docs/guide-installation-pas-a-pas.docx](../docs/guide-installation-pas-a-pas.docx).
+Suivez le guide [docs/guide-installation-pas-a-pas.docx](../../docs/guide-installation-pas-a-pas.docx).
 
 ## Laquelle choisir ?
 
