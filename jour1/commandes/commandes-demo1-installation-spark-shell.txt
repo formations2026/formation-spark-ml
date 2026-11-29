@@ -18,7 +18,16 @@ python scripts/check_env.py          # toutes les lignes en ✔, fin : Tout est 
 source jour1/installations/02-linux-wsl2/ouvrir-terminal-spark4.sh
 # doit afficher : Terminal pret : Spark 4.x
 
-# 4. Le REPL Scala de Spark : spark et sc sont deja crees
+# 4. Ouvrir spark-shell en FORCANT Spark 4 (le lanceur fait aussi l etape 3 a votre place, depuis n importe quel dossier)
+#    Windows, dans PowerShell :
+C:\formation\formation-spark-ml\spark4.ps1
+#    Linux, WSL2, macOS :
+bash ~/formation/formation-spark-ml/spark4.sh
+#    doit afficher : version 4.x, Scala version 2.13, puis l invite  scala>
+#    ATTENTION : ne tapez pas spark-shell seul dans un terminal ordinaire : un ancien Spark (3.x) peut demarrer a sa place.
+#    ATTENTION : apres l invite scala>, on ne tape que du Scala. La ligne spark-shell se tape dans le terminal, pas apres scala>.
+
+# Variante, dans un terminal deja prepare a l etape 3 :
 spark-shell --master "local[*]"      # doit afficher : version 4.x, Scala version 2.13, puis l'invite  scala>
 
 // ===== Dans spark-shell =====

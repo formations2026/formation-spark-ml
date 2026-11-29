@@ -48,7 +48,13 @@ INSTALLATION RÉUSSIE.
 
 ## Travailler
 
-Dans chaque nouveau terminal :
+Le plus simple : le lanceur ouvre `spark-shell` en **forçant Spark 4**, quel que soit le Spark déjà installé sur le poste.
+
+```bash
+bash ~/formation/formation-spark-ml/spark4.sh
+```
+
+Pour préparer le terminal sans lancer spark-shell :
 
 ```bash
 cd ~/formation/formation-spark-ml

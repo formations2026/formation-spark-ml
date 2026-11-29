@@ -46,7 +46,16 @@ La fenêtre est prête : tapez `spark-shell`.
 
 ## Les fois suivantes
 
-Dans un nouveau PowerShell :
+Le plus simple, depuis n’importe quel dossier, dans PowerShell : le lanceur ouvre `spark-shell` en **forçant Spark 4**.
+
+```powershell
+C:\formation\formation-spark-ml\spark4.ps1
+```
+
+> **Ne tapez jamais `spark-shell` seul dans un terminal ordinaire** : si un ancien Spark est installé sur le poste, c’est lui qui démarre
+> (bannière « version 3.x », « Scala version 2.12 »), sans message d’erreur. Dans ce cas : `:quit`, puis le lanceur.
+
+Pour préparer le terminal sans lancer spark-shell (par exemple avant `python scripts\check_env.py`) :
 
 ```powershell
 cd C:\formation\formation-spark-ml
