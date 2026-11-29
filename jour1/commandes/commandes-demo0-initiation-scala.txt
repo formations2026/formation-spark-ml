@@ -1,0 +1,79 @@
+# Demonstration 0 - Initiation a Scala dans spark-shell : les premieres commandes a taper
+# A faire des que l'invite  scala>  apparait. Tapez les lignes une par une et comparez avec le resultat attendu.
+# Les lignes qui commencent par # ou // sont des commentaires : inutile de les taper.
+
+# ===== Dans le terminal prepare, a la racine du depot =====
+spark-shell                          # doit afficher : version 4.x, Scala version 2.13, puis l'invite  scala>
+
+// ===== 1. Valeurs : val (ne change plus) et var (peut changer) =====
+val ville = "New York"               // doit afficher : val ville: String = New York   (Scala a devine le type)
+val prix: Double = 41.42             // doit afficher : val prix: Double = 41.42       (on peut ecrire le type)
+var compteur = 0                     // doit afficher : var compteur: Int = 0
+compteur = compteur + 1
+compteur                             // doit afficher : 1
+// ville = "Paris"  -> erreur "reassignment to val" : un val ne se modifie pas (essayez !)
+
+// ===== 2. Calculs : attention a la division entiere =====
+1 + 2 * 3                            // doit afficher : 7
+10 / 4                               // doit afficher : 2      (deux entiers : division entiere)
+10 / 4.0                             // doit afficher : 2.5
+
+// ===== 3. Chaines de caracteres =====
+s"Course a $ville : $prix dollars"   // doit afficher : Course a New York : 41.42 dollars   (s"..." insere des valeurs)
+f"$prix%.1f"                         // doit afficher : 41.4                                 (f"..." met en forme)
+ville.length                         // doit afficher : 8
+ville.toUpperCase                    // doit afficher : NEW YORK
+
+// ===== 4. Fonctions : nommee (def) ou anonyme (lambda) =====
+def ttc(ht: Double): Double = ht * 1.2
+ttc(10)                              // doit afficher : 12.0
+val doubler = (x: Int) => x * 2
+doubler(21)                          // doit afficher : 42
+if (prix > 40) "chere" else "normale"    // doit afficher : chere   (en Scala, if renvoie une valeur)
+
+// ===== 5. Listes : map, filter, reduce =====
+val montants = List(41.42, 31.48, 31.69)
+montants.size                        // doit afficher : 3
+montants.head                        // doit afficher : 41.42
+montants.map(m => m * 2)             // doit afficher : List(82.84, 62.96, 63.38)
+montants.map(_ * 2)                  // meme resultat : le tiret bas _ veut dire "chaque element"
+montants.filter(_ > 35)              // doit afficher : List(41.42)
+montants.sum                         // doit afficher : 104.59
+montants.max                         // doit afficher : 41.42
+montants.sorted                      // doit afficher : List(31.48, 31.69, 41.42)
+montants.reduce(_ + _)               // doit afficher : 104.59   (additionne les elements deux a deux)
+
+// ===== 6. Tuples : un couple (cle, valeur), la base des PairRDD =====
+val course = (87, 41.42)             // doit afficher : val course: (Int, Double) = (87,41.42)
+course._1                            // doit afficher : 87       (premier element)
+course._2                            // doit afficher : 41.42    (second element)
+
+// ===== 7. Decouper une ligne de CSV : exactement ce que fait le TP 2 =====
+val ligne = "2,2024-01-16 08:37:19,87,41.42"
+val c = ligne.split(",")             // doit afficher : Array(2, 2024-01-16 08:37:19, 87, 41.42)
+c(0)                                 // doit afficher : 2        (les index commencent a 0, avec des parentheses)
+c(2).toInt                           // doit afficher : 87       (conversion texte -> entier)
+(c(2).toInt, c(3).toDouble)          // doit afficher : (87,41.42)
+
+// ===== 8. Option : une valeur qui peut manquer (comme sc.uiWebUrl) =====
+val peutEtre: Option[String] = Some("http://localhost:4040")
+peutEtre.getOrElse("?")              // doit afficher : http://localhost:4040
+
+// ===== 9. Parcourir des couples avec case =====
+val courses = List((87, 41.42), (144, 31.48), (87, 10.0))
+courses.foreach { case (zone, montant) => println(s"zone $zone : $montant") }
+// doit afficher : zone 87 : 41.42 / zone 144 : 31.48 / zone 87 : 10.0
+courses.groupBy(_._1).map { case (zone, l) => (zone, l.map(_._2).sum) }
+// doit afficher : HashMap(144 -> 31.48, 87 -> 51.42)    (total par zone, sur UNE machine)
+
+// ===== 10. La meme chose, distribuee par Spark =====
+val rdd = sc.parallelize(courses)    // la liste devient un RDD, decoupe en partitions
+rdd.count()                          // doit afficher : 3
+rdd.reduceByKey(_ + _).collect()     // doit afficher : Array((144,31.48), (87,51.42))   -> c'est le TP 2 en miniature
+spark.range(3).show()                // doit afficher un petit tableau : id = 0, 1, 2
+
+// ===== Les commandes de la console =====
+// :paste   coller un bloc de plusieurs lignes (terminer par Ctrl+D)
+// :load jour1/TP1_premier_contact.scala   executer tout un fichier
+// :help    la liste des commandes          Tab : completer un nom          fleche haut : rappeler la commande precedente
+:quit
