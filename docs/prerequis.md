@@ -31,7 +31,7 @@ Si vous restez en Windows natif : PowerShell peut refuser d'activer le venv →
 ## 2. Le dépôt et Spark (spark-shell)
 
 ```bash
-git clone <URL_DU_DEPOT> formation-spark-ml
+git clone https://github.com/formations2026/formation-spark-ml.git formation-spark-ml
 cd formation-spark-ml
 python -m venv .venv
 source .venv/bin/activate          # Windows PowerShell : .venv\Scripts\Activate.ps1
@@ -44,6 +44,18 @@ Les TP sont en **Scala**, dans `spark-shell` (le REPL Scala livré avec Spark) :
 Vous préférez la distribution officielle ? Téléchargez `spark-4.x-bin-hadoop3.tgz` sur spark.apache.org, décompressez,
 ajoutez `bin/` au PATH : c'est équivalent. Python reste nécessaire pour les scripts utilitaires (simulateur de flux)
 et pour l'option Python des TP.
+
+**Un autre Spark est déjà installé sur votre poste ?** S'il existe une variable `SPARK_HOME`, c'est lui qui démarre,
+même avec le venv activé. Dans chaque nouveau terminal, après l'activation du venv :
+
+```bash
+export SPARK_HOME=$(python -c "import pyspark, os; print(os.path.dirname(pyspark.__file__))")
+# PowerShell : $env:SPARK_HOME = python -c "import pyspark, os; print(os.path.dirname(pyspark.__file__))"
+spark-shell --version              # doit afficher : version 4.x, Scala version 2.13
+```
+
+Sous Windows, clonez le dépôt dans un dossier **sans espace ni accent** (par exemple `C:\formation`).
+Guide complet, étape par étape, avec dépannage : [guide-installation-pas-a-pas.docx](guide-installation-pas-a-pas.docx).
 
 ## 3. Vérification (1 minute)
 

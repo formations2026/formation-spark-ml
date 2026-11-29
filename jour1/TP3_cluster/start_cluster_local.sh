@@ -3,7 +3,8 @@
 # (Les scripts sbin/start-master.sh ne sont plus livrés avec pip install pyspark : on passe par spark-class.)
 #
 #   bash jour1/TP3_cluster/start_cluster_local.sh          # démarre master + 1 worker (venv activé)
-#   spark-submit --master spark://127.0.0.1:7077 jour1/TP3_cluster/tp2_cluster.py data
+#   spark-shell --master spark://127.0.0.1:7077 -i jour1/TP3_cluster/tp2_cluster.scala
+#   (Python : spark-submit --master spark://127.0.0.1:7077 jour1/TP3_cluster/tp2_cluster.py data)
 #   jour1/TP3_cluster/stop_cluster_local.sh
 #
 # Linux, macOS, WSL2. Interface du master : http://localhost:8080

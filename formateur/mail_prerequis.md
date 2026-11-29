@@ -16,7 +16,7 @@ Comptez une vingtaine de minutes :
 1. Installer **Java 17 ou 21** (JDK Temurin : https://adoptium.net), **Python 3.10+**, **Git** et **VS Code** (extension Scala « Metals » ; Python et Jupyter si vous choisissez l'option Python).
 2. Récupérer le dépôt de la formation et installer Spark (le paquet `pyspark` contient `spark-shell`) :
    ```
-   git clone [URL_DU_DEPOT] formation-spark-ml
+   git clone https://github.com/formations2026/formation-spark-ml.git formation-spark-ml
    cd formation-spark-ml
    python -m venv .venv && source .venv/bin/activate     (Windows : .venv\Scripts\activate)
    pip install -r requirements.txt

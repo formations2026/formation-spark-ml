@@ -19,12 +19,21 @@ Un seul projet **fil rouge** sur les 3 jours : les courses de taxis jaunes de Ne
 ## Démarrage rapide (participants)
 
 ```bash
-git clone <URL_DU_DEPOT> formation-spark-ml
+git clone https://github.com/formations2026/formation-spark-ml.git formation-spark-ml
 cd formation-spark-ml
 python -m venv .venv && source .venv/bin/activate      # Windows : .venv\Scripts\activate
 pip install -r requirements.txt
 python scripts/check_env.py                              # Java 17+, PySpark 4, Jupyter, Git, SparkSession
 ```
+
+> **Première installation ?** Suivez le guide pas à pas [docs/guide-installation-pas-a-pas.docx](docs/guide-installation-pas-a-pas.docx)
+> (Windows, WSL2, macOS, Linux : de Java jusqu'au TP 1, avec ce que l'écran doit afficher et un tableau de dépannage).
+>
+> **Un autre Spark est déjà installé sur votre poste ?** S'il existe une variable `SPARK_HOME`, c'est lui qui démarre.
+> Dans chaque nouveau terminal, après l'activation du venv, pointez-la sur le Spark 4 du venv :
+> `export SPARK_HOME=$(python -c "import pyspark, os; print(os.path.dirname(pyspark.__file__))")`
+> (PowerShell : `$env:SPARK_HOME = python -c "import pyspark, os; print(os.path.dirname(pyspark.__file__))"`).
+> `check_env.py` signale ce cas. Sous Windows, clonez dans un dossier **sans espace ni accent**.
 
 Puis, **depuis la racine du dépôt**, ouvrez `jour1/TP1_premier_contact.scala` dans VS Code et `spark-shell` dans un terminal :
 
@@ -105,6 +114,7 @@ Pour utiliser les **données réelles** (un mois complet ≈ 3 millions de cours
 ## Versions
 
 Testé avec Spark **4.2.0** (Scala 2.13.18, `spark-shell` du paquet PySpark 4.2.0), Java 21, Python 3.13.
+Corrigés Scala des TP 1, 2 et 4 à 11 rejoués avec Spark **4.3.0** (Java 17, Windows 11) : mêmes résultats.
 Fonctionne avec toute version 4.x de Spark et Java 17+. Les corrigés Scala et Python donnent les mêmes résultats
 (à ±0,01 près sur les AUC : l'ordre des lignes après jointure, donc le tirage de `randomSplit`, diffère).
 
