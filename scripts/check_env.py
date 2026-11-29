@@ -61,8 +61,29 @@ try:
 except ImportError:
     check("Jupyter", False, "pip install jupyter (ou l'extension Jupyter de VS Code)")
 
+# Un autre Spark sur le poste ? Si SPARK_HOME pointe sur un Spark 2 ou 3, c'est LUI que spark-shell démarre,
+# même avec le venv activé. On le détecte sans rien lancer (lire le numéro de version du JAR spark-core).
+autre_spark = False
+try:
+    import glob, os, pyspark
+    home = os.environ.get("SPARK_HOME", "")
+    if home and os.path.normcase(os.path.abspath(home)) != os.path.normcase(os.path.dirname(os.path.abspath(pyspark.__file__))):
+        jars = glob.glob(os.path.join(home, "jars", "spark-core_*.jar"))
+        mv = re.search(r"spark-core_[\d.]+-(\d+\.\d+\.\d+)", jars[0]) if jars else None
+        if mv and not mv.group(1).startswith("4."):
+            autre_spark = True
+            fix = ('$env:SPARK_HOME = python -c "import pyspark, os; print(os.path.dirname(pyspark.__file__))"'
+                   if sys.platform == "win32" else
+                   'export SPARK_HOME=$(python -c "import pyspark, os; print(os.path.dirname(pyspark.__file__))")')
+            check(f"SPARK_HOME pointe sur Spark {mv.group(1)} ({home}) au lieu de Spark 4", False,
+                  f"dans ce terminal, tapez :  {fix}   puis relancez ce script")
+except ImportError:
+    pass
+
 # spark-shell (les TP sont en Scala)
 try:
+    if autre_spark:
+        raise RuntimeError("non testé tant que SPARK_HOME pointe sur un autre Spark")
     import pyspark, os, tempfile
     binp = os.path.join(os.path.dirname(pyspark.__file__), "bin")
     shell = os.path.join(binp, "spark-shell.cmd" if sys.platform == "win32" else "spark-shell")
@@ -74,8 +95,17 @@ try:
     r = subprocess.run([shell, "--master", "local[1]", "--conf", "spark.ui.enabled=false", "-i", script],
                        capture_output=True, text=True, timeout=240, stdin=subprocess.DEVNULL, env=env)
     m = re.search(r"SCALA_OK (\S+) (\S+)", r.stdout)
-    check(f"spark-shell : Scala OK (Spark {m.group(1)}, Scala {m.group(2)})" if m else "spark-shell : Scala",
-          bool(m), "spark-shell ne démarre pas : vérifier JAVA_HOME ; sous Windows, préférer WSL2")
+    if m and not m.group(1).startswith("4."):
+        # Cas fréquent : un ancien Spark du poste (variable SPARK_HOME) démarre à la place de celui du venv.
+        fix = ('$env:SPARK_HOME = python -c "import pyspark, os; print(os.path.dirname(pyspark.__file__))"'
+               if sys.platform == "win32" else
+               'export SPARK_HOME=$(python -c "import pyspark, os; print(os.path.dirname(pyspark.__file__))")')
+        check(f"spark-shell : Spark {m.group(1)} (Scala {m.group(2)}) au lieu de Spark 4", False,
+              f"SPARK_HOME pointe sur un autre Spark ({os.environ.get('SPARK_HOME', 'non défini')}). "
+              f"Dans ce terminal :  {fix}")
+    else:
+        check(f"spark-shell : Scala OK (Spark {m.group(1)}, Scala {m.group(2)})" if m else "spark-shell : Scala",
+              bool(m), "spark-shell ne démarre pas : vérifier JAVA_HOME ; sous Windows, préférer WSL2")
 except Exception as e:
     check("spark-shell : Scala", False, f"{type(e).__name__} : {str(e)[:150]}")
 

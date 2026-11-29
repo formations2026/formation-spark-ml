@@ -26,7 +26,7 @@ spark-shell --master spark://127.0.0.1:7077 -i jour1/TP3_cluster/tp2_cluster.sca
 
 > Pourquoi le chemin `data` fonctionne-t-il ? Ici, driver et workers partagent le même disque. Sur un vrai cluster,
 > chaque worker doit voir les données : d'où HDFS (partie B) ou un stockage objet (S3, ADLS).
-> L'UI de l'application est sur le port 4040 (ou 4041 si un notebook est encore ouvert).
+> L'UI de l'application est sur le port 4040 (ou 4041 si un autre spark-shell est encore ouvert).
 
 Arrêt : `jour1/TP3_cluster/stop_cluster_local.sh`
 
