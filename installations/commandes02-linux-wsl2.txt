@@ -1,11 +1,15 @@
+# Les lignes qui commencent par # sont des commentaires : inutile de les taper.
+
+# --- Windows seulement : dans PowerShell en administrateur, puis redemarrer l'ordinateur ---
 wsl --install
 
+# --- Tout le reste se tape dans le terminal Linux (Ubuntu) ---
 sudo apt update
 sudo apt install -y openjdk-17-jdk python3 python3-venv python3-pip git
 
-java -version
-python3 --version
-git --version
+java -version                # doit afficher : openjdk version "17.x"  (ou "21.x")
+python3 --version            # doit afficher : Python 3.10 ou plus
+git --version                # doit afficher : git version 2.x
 
 mkdir -p ~/formation
 cd ~/formation
@@ -13,13 +17,19 @@ git clone -b participants https://github.com/formations2026/formation-spark-ml.g
 cd formation-spark-ml
 
 python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-pip show pyspark
+source .venv/bin/activate            # la ligne doit commencer par (.venv)
+pip install -r requirements.txt      # 5 a 10 minutes ; fin : Successfully installed ... pyspark-4.x
+pip show pyspark                     # doit afficher : Version: 4.x
 
+# Les 2 lignes suivantes sont a retaper dans chaque nouveau terminal (apres source .venv/bin/activate)
 export SPARK_HOME=$(python -c "import pyspark, os; print(os.path.dirname(pyspark.__file__))")
 export SPARK_LOCAL_HOSTNAME=localhost
 
-spark-shell --version
-python scripts/check_env.py
-spark-shell
+spark-shell --version        # doit afficher : version 4.x  et  Scala version 2.13
+python scripts/check_env.py  # toutes les lignes en ✔, fin : Tout est pret pour la formation !
+spark-shell                  # doit afficher l'invite  scala>   ; Spark UI : http://localhost:4040
+
+# Dans spark-shell :
+spark.version                        // doit afficher : 4.x
+spark.range(1000000L).count()        // doit afficher : 1000000
+:quit
