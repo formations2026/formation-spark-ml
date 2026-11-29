@@ -1,0 +1,76 @@
+# TP 10 - Les logs en temps réel : détecter la panne du paiement (35 min) - toutes les commandes, avec les réponses
+# Énoncé : jour3/TP10_logs_temps_reel.scala
+# Les lignes qui commencent par # (terminal) ou // (spark-shell) sont des commentaires : inutile de les taper.
+# Ce TP utilise DEUX terminaux : le terminal 1 produit les fichiers de log, le terminal 2 les analyse avec Spark.
+
+# ===== TERMINAL 1 : le simulateur de logs =====
+# OÙ SE PLACER ? Dans le dossier créé par le git clone, puis lancer le simulateur avec le Python du dépôt :
+#   Windows (PowerShell) :
+cd C:\formation\formation-spark-ml
+.venv\Scripts\python.exe scripts\stream_simulator.py logs --all --reset
+#   Linux, WSL2, macOS :
+cd ~/formation/formation-spark-ml
+.venv/bin/python scripts/stream_simulator.py logs --all --reset
+# doit afficher 30 lignes : app-00000.log : 400 lignes (horloge 08:00:…)  …  app-00029.log : 400 lignes (horloge 08:29:…)
+# Explication : --all écrit les 30 fichiers d'un coup dans stream/logs (une demi-heure de logs d'une application, de 8h00 à 8h30).
+#   Spark les lira quand même 3 par 3, comme s'ils arrivaient. Pour les voir arriver en direct : retirer --all.
+
+# ===== TERMINAL 2 : spark-shell =====
+C:\formation\formation-spark-ml\spark4.ps1          # Windows, dans PowerShell
+bash ~/formation/formation-spark-ml/spark4.sh           # Linux, WSL2, macOS
+
+// ===== Dans spark-shell (après l'invite scala> : du Scala uniquement) =====
+import org.apache.spark.sql.functions._
+import org.apache.spark.sql.streaming.Trigger
+new java.io.File("stream/logs").exists     // doit afficher : true     (false ? relancer le simulateur du terminal 1)
+spark.conf.set("spark.sql.shuffle.partitions", "4")
+Seq("out/checkpoints/tp10", "out/tp10").foreach(d => new scala.reflect.io.Directory(new java.io.File(d)).deleteRecursively())
+// Explication : on efface les résultats et le checkpoint d'un essai précédent, pour repartir de zéro.
+
+// 1. Lire les logs en continu : une ligne de texte par événement, dans une colonne « value »
+val brut = spark.readStream.option("maxFilesPerTrigger", 3).text("stream/logs")
+// Une ligne ressemble à :  2024-01-15T08:22:03.120 ERROR endpoint=/payment status=503 latency_ms=812 zone=161
+
+// 2. Découper chaque ligne avec une expression régulière (une parenthèse = un morceau à extraire)
+val motif = """^(\S+) +(\w+) +endpoint=(\S+) status=(\d+) latency_ms=(\d+) zone=(\d+)$"""
+val logs = brut.select(to_timestamp(regexp_extract(col("value"), motif, 1), "yyyy-MM-dd'T'HH:mm:ss.SSS").as("ts"), regexp_extract(col("value"), motif, 2).as("niveau"), regexp_extract(col("value"), motif, 3).as("endpoint"), regexp_extract(col("value"), motif, 4).cast("int").as("status"), regexp_extract(col("value"), motif, 5).cast("int").as("latence_ms"))
+// Explication : regexp_extract(…, motif, 1) renvoie le 1er morceau (la date), 3 = l'adresse appelée (endpoint), 4 = le code de réponse.
+//   Les trois guillemets """ évitent de doubler les antislashs de l'expression régulière.
+
+// 3. Regrouper par minute et par endpoint, en acceptant 2 minutes de retard
+val parMinute = logs.withWatermark("ts", "2 minutes").groupBy(window(col("ts"), "1 minute"), col("endpoint")).agg(count("*").as("requetes"), sum(when(col("status") >= 500, 1).otherwise(0)).as("erreurs"), round(expr("percentile_approx(latence_ms, 0.95)"), 0).as("latence_p95")).withColumn("taux_erreur", round(col("erreurs") / col("requetes"), 3))
+// Explication : window(ts, "1 minute") range chaque ligne dans sa minute, d'après l'heure ÉCRITE dans le log (pas l'heure d'arrivée).
+//   withWatermark("ts", "2 minutes") : une ligne en retard de plus de 2 minutes est ignorée ; Spark peut alors clore les minutes passées.
+//   status >= 500 = une erreur du serveur ; latence_p95 = 95 % des requêtes ont répondu plus vite que cette valeur.
+
+// 4. Écrire le résultat en Parquet : chaque minute est écrite UNE fois, quand elle est close
+val q = parMinute.writeStream.outputMode("append").format("parquet").option("path", "out/tp10/par_minute").option("checkpointLocation", "out/checkpoints/tp10").trigger(Trigger.AvailableNow()).start()
+q.awaitTermination()
+// Explication : Trigger.AvailableNow() traite tout ce qui est disponible, par micro-batches, puis s'arrête. L'invite scala> revient après 10 à 30 secondes.
+//   En direct (simulateur sans --all) : remplacer par Trigger.ProcessingTime("5 seconds") et q.awaitTermination(120000), puis q.stop().
+//   Sans watermark, Spark refuse : « Append output mode not supported when there are streaming aggregations without watermark ».
+
+// 5. Lire le résultat et chercher l'incident
+val res = spark.read.parquet("out/tp10/par_minute")
+println(s"Fenêtres écrites : ${res.count()}")
+// doit afficher : Fenêtres écrites : 155
+res.filter("endpoint = '/payment'").select(date_format(col("window.start"), "HH:mm").as("minute"), col("requetes"), col("erreurs"), col("taux_erreur"), col("latence_p95")).orderBy("minute").show(40)
+// doit afficher une ligne par minute. Avant 08:22 : 0 à 4 erreurs, latence autour de 230 ms.
+//   08:22 : 77 requêtes, 27 erreurs, taux 0.351, latence 1502 ms      08:23 : 0.32      08:24 : 0.384      08:25 : 0.294
+//   08:26 : retour à la normale (1 erreur, 222 ms)
+println("ALERTES :"); res.filter("taux_erreur > 0.10").select(date_format(col("window.start"), "HH:mm").as("minute"), col("endpoint"), col("taux_erreur")).orderBy("minute").show()
+// doit afficher 4 lignes, toutes sur /payment : 08:22, 08:23, 08:24, 08:25   -> la panne du paiement a duré 4 minutes
+
+// 6. Combien de lignes ont été ignorées parce qu'elles étaient trop en retard ?
+q.recentProgress.filter(_.stateOperators.nonEmpty).map(_.stateOperators(0).numRowsDroppedByWatermark).sum
+// doit afficher : 50
+// Explication : les dernières minutes (08:27 à 08:29) ne sont pas dans le résultat : rien n'est encore venu les clore.
+
+// Bonus - fenêtre glissante : 5 minutes de large, recalculée toutes les minutes
+val glissant = spark.read.text("stream/logs").select(to_timestamp(regexp_extract(col("value"), motif, 1), "yyyy-MM-dd'T'HH:mm:ss.SSS").as("ts"), regexp_extract(col("value"), motif, 4).cast("int").as("status")).groupBy(window(col("ts"), "5 minutes", "1 minute")).agg(round(avg((col("status") >= 500).cast("int")), 3).as("taux_erreur_5min")).orderBy("window")
+glissant.filter("window.start BETWEEN '2024-01-15 08:15:00' AND '2024-01-15 08:27:00'").select(date_format(col("window.start"), "HH:mm").as("debut"), col("taux_erreur_5min")).show(13)
+// doit afficher 13 lignes : 08:15 -> 0.008 … 08:18 -> 0.024, 08:19 -> 0.035, 08:20 -> 0.048, 08:21 -> 0.062 (le maximum), puis 08:22 -> 0.057 … 08:26 -> 0.013
+//   (ce taux porte sur TOUS les endpoints, pas seulement /payment : d'où des valeurs plus faibles qu'à l'étape 5)
+// Explication : chaque ligne de log compte dans 5 fenêtres. Le signal est plus lisse : l'alerte monte moins vite, mais résiste aux pics isolés.
+
+:quit
