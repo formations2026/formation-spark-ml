@@ -11,16 +11,25 @@ java -version                        # doit afficher : version "17.x" ou "21.x"
 pip install -r requirements.txt      # fin : Successfully installed ... pyspark-4.x
 python scripts/check_env.py          # toutes les lignes en ✔, fin : Tout est pret pour la formation !
 
-# 3. Le REPL Scala de Spark : spark et sc sont deja crees
+# 3. A CHAQUE NOUVEAU TERMINAL : choisir Spark 4 (sinon un ancien Spark du poste peut demarrer a sa place)
+#    Windows, dans PowerShell (pas dans l invite de commandes cmd) :
+.\jour1\installations\01-windows-powershell\ouvrir-terminal-spark4.ps1
+#    Linux, WSL2, macOS :
+source jour1/installations/02-linux-wsl2/ouvrir-terminal-spark4.sh
+# doit afficher : Terminal pret : Spark 4.x
+
+# 4. Le REPL Scala de Spark : spark et sc sont deja crees
 spark-shell --master "local[*]"      # doit afficher : version 4.x, Scala version 2.13, puis l'invite  scala>
 
 // ===== Dans spark-shell =====
 spark.version                        // doit afficher : 4.x  (par exemple 4.3.0)
+// Vous lisez 3.x (et Scala 2.12 dans la banniere) ? Un ancien Spark a pris la main :
+// taper :quit, refaire l etape 3, puis relancer spark-shell.
 spark.range(1000000L).count()        // doit afficher : 1000000
 sc.master                            // doit afficher : local[*]   (tous les coeurs de la machine)
 sc.uiWebUrl                          // doit afficher : Some(http://localhost:4040)
 
-// 4. Spark UI : ouvrir http://localhost:4040, onglet Jobs : le job du count(), ses stages, ses taches
+// 5. Spark UI : ouvrir http://localhost:4040, onglet Jobs : le job du count(), ses stages, ses taches
 
 // Coller un bloc de plusieurs lignes :   :paste   puis coller, puis Ctrl+D
 // Executer tout un fichier :
