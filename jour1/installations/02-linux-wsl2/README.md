@@ -19,7 +19,7 @@ wsl --install
 Copiez-collez cette ligne dans le terminal, puis Entrée (votre mot de passe peut être demandé) :
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/formations2026/formation-spark-ml/participants/installations/02-linux-wsl2/installer-spark4.sh | bash
+curl -fsSL https://raw.githubusercontent.com/formations2026/formation-spark-ml/participants/jour1/installations/02-linux-wsl2/installer-spark4.sh | bash
 ```
 
 Si `curl` est absent : `sudo apt install -y curl`, puis recommencez.
@@ -52,7 +52,7 @@ Dans chaque nouveau terminal :
 
 ```bash
 cd ~/formation/formation-spark-ml
-source installations/02-linux-wsl2/ouvrir-terminal-spark4.sh
+source jour1/installations/02-linux-wsl2/ouvrir-terminal-spark4.sh
 spark-shell
 ```
 

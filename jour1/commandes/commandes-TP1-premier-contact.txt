@@ -2,7 +2,7 @@
 # Enonce : jour1/TP1_premier_contact.scala
 # Les lignes qui commencent par # (terminal) ou // (spark-shell) sont des commentaires : inutile de les taper.
 
-# ===== Dans le terminal, a la racine du depot (terminal prepare : voir installations/) =====
+# ===== Dans le terminal, a la racine du depot (terminal prepare : voir jour1/installations/) =====
 spark-shell                  # doit afficher : version 4.x, Scala version 2.13, puis l'invite  scala>
 
 // ===== Dans spark-shell =====

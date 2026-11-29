@@ -31,7 +31,7 @@ Sans Git : sur la page GitHub du dépôt, bouton **Code › Download ZIP**, puis
 ## 3. Construire l'image (une seule fois, 5 à 10 minutes)
 
 ```bash
-cd installations/03-docker-desktop
+cd jour1/installations/03-docker-desktop
 docker compose build
 ```
 
@@ -45,7 +45,7 @@ Vous devez lire, à la fin : `Tout est prêt pour la formation !`
 
 ## 5. Travailler
 
-Toujours depuis le dossier `installations/03-docker-desktop` :
+Toujours depuis le dossier `jour1/installations/03-docker-desktop` :
 
 ```bash
 docker compose run --rm --service-ports spark spark-shell

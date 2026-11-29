@@ -150,7 +150,7 @@ function Installer-Formation {
         Write-Host ""
         Write-Host "Les prochaines fois, dans un nouveau PowerShell :"
         Write-Host "    cd $racine"
-        Write-Host "    .\installations\01-windows-powershell\ouvrir-terminal-spark4.ps1"
+        Write-Host "    .\jour1\installations\01-windows-powershell\ouvrir-terminal-spark4.ps1"
         Write-Host "    spark-shell"
     } else {
         Write-Host "L'installation est faite, mais la verification signale un probleme (lignes commencant par une croix)." -ForegroundColor Yellow

@@ -1,7 +1,7 @@
 # TP 3 - Le fil rouge sur un cluster + HDFS (50 min) - toutes les commandes
 # Enonce : jour1/TP3_cluster/README.md
 # Les lignes qui commencent par # sont des commentaires : inutile de les taper.
-# A faire sous Linux, macOS, WSL2 ou dans le conteneur de installations/03-docker-desktop (pas dans PowerShell).
+# A faire sous Linux, macOS, WSL2 ou dans le conteneur de jour1/installations/03-docker-desktop (pas dans PowerShell).
 
 # ===== Partie A - Cluster Standalone sur votre poste (20 min), a la racine du depot =====
 bash jour1/TP3_cluster/start_cluster_local.sh

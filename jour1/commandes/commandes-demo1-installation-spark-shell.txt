@@ -1,6 +1,6 @@
 # Demonstration 1 - Installer Spark 4 et le tester dans spark-shell (slide "Installer Spark 4")
 # Les lignes qui commencent par # (terminal) ou // (spark-shell) sont des commentaires : inutile de les taper.
-# Installation complete, pas a pas : dossier installations/
+# Installation complete, pas a pas : dossier jour1/installations/
 
 # ===== Dans le terminal, a la racine du depot =====
 

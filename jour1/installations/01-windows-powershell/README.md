@@ -11,7 +11,7 @@ Il ne modifie aucune variable système et ne touche pas à un Spark déjà prés
 2. Copiez-collez cette ligne, puis Entrée :
 
 ```powershell
-irm https://raw.githubusercontent.com/formations2026/formation-spark-ml/participants/installations/01-windows-powershell/installer-spark4.ps1 | iex
+irm https://raw.githubusercontent.com/formations2026/formation-spark-ml/participants/jour1/installations/01-windows-powershell/installer-spark4.ps1 | iex
 ```
 
 Si Windows ouvre une fenêtre pour autoriser l'installation de Java, Python ou Git : répondez **Oui**.
@@ -50,7 +50,7 @@ Dans un nouveau PowerShell :
 
 ```powershell
 cd C:\formation\formation-spark-ml
-.\installations\01-windows-powershell\ouvrir-terminal-spark4.ps1
+.\jour1\installations\01-windows-powershell\ouvrir-terminal-spark4.ps1
 spark-shell
 ```
 

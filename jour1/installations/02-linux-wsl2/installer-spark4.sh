@@ -87,7 +87,7 @@ if [ "$code" -eq 0 ]; then
   printf '\033[32mINSTALLATION RÉUSSIE.\033[0m\n\n'
   echo "Pour travailler, dans chaque nouveau terminal :"
   echo "    cd $RACINE"
-  echo "    source installations/02-linux-wsl2/ouvrir-terminal-spark4.sh"
+  echo "    source jour1/installations/02-linux-wsl2/ouvrir-terminal-spark4.sh"
   echo "    spark-shell"
 else
   echo "L'installation est faite, mais la vérification signale un problème (lignes ✘)."
