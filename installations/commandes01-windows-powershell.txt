@@ -1,0 +1,26 @@
+winget install Python.Python.3.13
+winget install EclipseAdoptium.Temurin.17.JDK
+winget install Git.Git
+
+py --version
+java -version
+git --version
+
+mkdir C:\formation
+cd C:\formation
+git clone -b participants https://github.com/formations2026/formation-spark-ml.git
+cd formation-spark-ml
+
+py -3.13 -m venv .venv
+Set-ExecutionPolicy RemoteSigned -Scope CurrentUser
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+pip show pyspark
+
+$env:SPARK_HOME = python -c "import pyspark, os; print(os.path.dirname(pyspark.__file__))"
+$env:SPARK_LOCAL_HOSTNAME = "localhost"
+chcp 65001
+
+spark-shell --version
+python scripts/check_env.py
+spark-shell

@@ -1,0 +1,17 @@
+# Méthode 3 – la formation dans un conteneur.  Depuis ce dossier :
+#   docker compose build                                        # une seule fois (5 à 10 min)
+#   docker compose run --rm --service-ports spark spark-shell   # travailler
+services:
+  spark:
+    build:
+      context: ../..
+      dockerfile: installations/03-docker-desktop/Dockerfile
+    image: formation-spark4:local
+    working_dir: /workspace
+    volumes:
+      - ../..:/workspace          # le dépôt de votre poste, visible dans le conteneur
+    ports:
+      - "4040:4040"               # Spark UI
+      - "4041:4041"               # Spark UI d'un second spark-shell
+    stdin_open: true
+    tty: true

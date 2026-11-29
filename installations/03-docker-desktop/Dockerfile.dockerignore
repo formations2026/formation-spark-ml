@@ -1,0 +1,3 @@
+# Seul requirements.txt est envoye a Docker pour construire l image (ni les donnees, ni .venv)
+**
+!requirements.txt
