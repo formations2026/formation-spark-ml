@@ -3,7 +3,10 @@
 # Les lignes qui commencent par # ou // sont des commentaires : inutile de les taper.
 
 # ===== Dans le terminal prepare, a la racine du depot =====
-spark-shell                          # doit afficher : version 4.x, Scala version 2.13, puis l'invite  scala>
+# Ouvrir spark-shell en FORCANT Spark 4 (ne tapez jamais spark-shell seul dans un terminal ordinaire) :
+C:\formation\formation-spark-ml\spark4.ps1          # Windows, dans PowerShell
+bash ~/formation/formation-spark-ml/spark4.sh           # Linux, WSL2, macOS
+# doit afficher : version 4.x, Scala version 2.13, puis l'invite  scala>
 
 // ===== 1. Valeurs : val (ne change plus) et var (peut changer) =====
 val ville = "New York"               // doit afficher : val ville: String = New York   (Scala a devine le type)
