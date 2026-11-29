@@ -1,32 +1,37 @@
-# Demonstration 2 - Transformations, actions et evaluation paresseuse (slide "Transformations, actions")
+# Démonstration 2 - Transformations, actions et évaluation paresseuse (slide "Transformations, actions")
 # Les lignes qui commencent par # (terminal) ou // (spark-shell) sont des commentaires : inutile de les taper.
 
-# ===== Dans le terminal, a la racine du depot =====
-# Ouvrir spark-shell en FORCANT Spark 4 (ne tapez jamais spark-shell seul dans un terminal ordinaire) :
+# ===== Dans le terminal, à la racine du dépôt =====
+# OÙ SE PLACER ? Dans le dossier créé par le git clone : c'est « la racine du dépôt ».
+#   Windows : cd C:\formation\formation-spark-ml          Linux, WSL2, macOS : cd ~/formation/formation-spark-ml
+#   C'est de là que les chemins data/trips.csv fonctionnent. Le lanceur spark4 s'y place tout seul.
+# Ouvrir spark-shell en FORÇANT Spark 4 (ne tapez jamais spark-shell seul dans un terminal ordinaire) :
 C:\formation\formation-spark-ml\spark4.ps1          # Windows, dans PowerShell
 bash ~/formation/formation-spark-ml/spark4.sh           # Linux, WSL2, macOS
+# « spark4 n'est pas reconnu » ? Votre dépôt n'est pas à jour : git -C C:\formation\formation-spark-ml pull     (Linux : git -C ~/formation/formation-spark-ml pull)
 # doit afficher : version 4.x, Scala version 2.13, puis l'invite  scala>
 
 // ===== Dans spark-shell =====
-// 0. D'ou viennent les donnees ? Du git clone : le dossier data/ est a la racine du depot (rien a telecharger).
-//    data/trips.csv (120 000 courses), data/trips.parquet (les memes, en Parquet), data/taxi_zone_lookup.csv (noms des zones)
+// 0. D'où viennent les données ? Du git clone : le dossier data/ est à la racine du dépôt (rien à télécharger).
+//    data/trips.csv (120 000 courses), data/trips.parquet (les mêmes, en Parquet), data/taxi_zone_lookup.csv (noms des zones)
 new java.io.File("data/trips.csv").exists     // doit afficher : true
-// false ? spark-shell n'a pas ete ouvert depuis le depot : taper :quit, puis relancer avec spark4 (ci-dessus)
+// false ? spark-shell n'a pas été ouvert depuis le dépôt : taper :quit, puis relancer avec spark4 (ci-dessus)
 
-// Les 4 premieres lignes sont des TRANSFORMATIONS : elles repondent tout de suite, rien n'est calcule.
+// Les 4 premières lignes sont des TRANSFORMATIONS : elles répondent tout de suite, rien n'est calculé.
 val lignes  = sc.textFile("data/trips.csv")
 val donnees = lignes.filter(l => !l.startsWith("VendorID"))
 val champs  = donnees.map(_.split(","))
 val longs   = champs.filter(c => c(4).toDouble > 10)
-// a ce stade : Spark UI (http://localhost:4040), onglet Jobs : AUCUN job
+// Explication : filter et map sont des transformations « narrow » : chaque partition est traitée sur place, sans échange réseau.
+// à ce stade : Spark UI (http://localhost:4040), onglet Jobs : AUCUN job
 
-// L'ACTION declenche le calcul
+// L'ACTION déclenche le calcul
 longs.count()
 // doit afficher : 8871   (trajets de plus de 10 miles)
 // Spark UI, onglet Jobs : 1 job, 1 seul stage (filter et map sont "narrow" : pas de shuffle)
 
-// La "recette" (lignee) que Spark rejouerait si une partition etait perdue
+// La "recette" (lignée) que Spark rejouerait si une partition était perdue
 println(longs.toDebugString)
-// doit afficher la chaine des RDD : MapPartitionsRDD ... data/trips.csv HadoopRDD
+// doit afficher la chaîne des RDD : MapPartitionsRDD ... data/trips.csv HadoopRDD
 
 :quit

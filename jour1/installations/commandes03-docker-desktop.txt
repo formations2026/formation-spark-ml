@@ -1,5 +1,5 @@
 # Les lignes qui commencent par # sont des commentaires : inutile de les taper.
-# Docker Desktop doit etre lance ("Engine running").
+# Docker Desktop doit être lancé ("Engine running").
 
 docker --version             # doit afficher : Docker version 2x.x
 docker compose version       # doit afficher : Docker Compose version v2.x
@@ -8,8 +8,8 @@ git clone -b participants https://github.com/formations2026/formation-spark-ml.g
 cd formation-spark-ml
 cd jour1/installations/03-docker-desktop
 
-docker compose build                                         # une seule fois, 5 a 10 minutes ; fin : Image formation-spark4:local Built
-docker compose run --rm spark python scripts/check_env.py    # toutes les lignes en ✔, fin : Tout est pret pour la formation !
+docker compose build                                         # une seule fois, 5 à 10 minutes ; fin : Image formation-spark4:local Built
+docker compose run --rm spark python scripts/check_env.py    # toutes les lignes en ✔, fin : Tout est prêt pour la formation !
 docker compose run --rm --service-ports spark spark-shell    # doit afficher : version 4.x, Scala version 2.13, puis l'invite  scala>
 
 # Dans spark-shell (Spark UI : http://localhost:4040) :

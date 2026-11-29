@@ -1,22 +1,27 @@
-# TP 2 - Top 10 des zones avec les RDD (30 min) - toutes les commandes, avec les reponses
-# Enonce : jour1/TP2_rdd_top10_zones.scala
+# TP 2 - Top 10 des zones avec les RDD (30 min) - toutes les commandes, avec les réponses
+# Énoncé : jour1/TP2_rdd_top10_zones.scala
 # Les lignes qui commencent par # (terminal) ou // (spark-shell) sont des commentaires : inutile de les taper.
 
-# ===== Dans le terminal, a la racine du depot =====
-# Ouvrir spark-shell en FORCANT Spark 4 (ne tapez jamais spark-shell seul dans un terminal ordinaire) :
+# ===== Dans le terminal, à la racine du dépôt =====
+# OÙ SE PLACER ? Dans le dossier créé par le git clone : c'est « la racine du dépôt ».
+#   Windows : cd C:\formation\formation-spark-ml          Linux, WSL2, macOS : cd ~/formation/formation-spark-ml
+#   C'est de là que les chemins data/trips.csv fonctionnent. Le lanceur spark4 s'y place tout seul.
+# Ouvrir spark-shell en FORÇANT Spark 4 (ne tapez jamais spark-shell seul dans un terminal ordinaire) :
 C:\formation\formation-spark-ml\spark4.ps1          # Windows, dans PowerShell
 bash ~/formation/formation-spark-ml/spark4.sh           # Linux, WSL2, macOS
+# « spark4 n'est pas reconnu » ? Votre dépôt n'est pas à jour : git -C C:\formation\formation-spark-ml pull     (Linux : git -C ~/formation/formation-spark-ml pull)
 # doit afficher : version 4.x, Scala version 2.13, puis l'invite  scala>
 
 // ===== Dans spark-shell =====
-// 0. D'ou viennent les donnees ? Du git clone : le dossier data/ est a la racine du depot (rien a telecharger).
-//    data/trips.csv (120 000 courses), data/trips.parquet (les memes, en Parquet), data/taxi_zone_lookup.csv (noms des zones)
+// 0. D'où viennent les données ? Du git clone : le dossier data/ est à la racine du dépôt (rien à télécharger).
+//    data/trips.csv (120 000 courses), data/trips.parquet (les mêmes, en Parquet), data/taxi_zone_lookup.csv (noms des zones)
 new java.io.File("data/trips.csv").exists     // doit afficher : true
-// false ? spark-shell n'a pas ete ouvert depuis le depot : taper :quit, puis relancer avec spark4 (ci-dessus)
+// false ? spark-shell n'a pas été ouvert depuis le dépôt : taper :quit, puis relancer avec spark4 (ci-dessus)
 
 
-// 1. Charger trips.csv en RDD de lignes et retirer l'en-tete
+// 1. Charger trips.csv en RDD de lignes et retirer l'en-tête
 val lignes = sc.textFile("data/trips.csv")
+// Explication : sc.textFile ne lit rien pour l'instant ; il décrit un RDD de lignes de texte (évaluation paresseuse).
 val entete = lignes.first()
 val courses = lignes.filter(_ != entete)
 println(courses.count())
@@ -24,14 +29,17 @@ println(courses.count())
 
 // 2. PairRDD (PULocationID, total_amount) : colonnes 7 et 16
 val paires = courses.map(_.split(",")).map(c => (c(7).toInt, c(16).toDouble))
+// Explication : on ne garde que ce qui sert : la zone (colonne 7) devient la clé, le montant (colonne 16) la valeur.
 paires.take(3).foreach(println)
 // doit afficher : (87,41.42)  (144,31.48)  (141,31.69)
 
 // 3. Chiffre d'affaires par zone
 val caParZone = paires.reduceByKey(_ + _)
+// Explication : reduceByKey additionne les montants d'une même zone, d'abord dans chaque partition, puis entre partitions (shuffle).
 
 // 4. Le top 10
 val top10 = caParZone.takeOrdered(10)(Ordering.by[(Int, Double), Double](-_._2))
+// Explication : takeOrdered est une ACTION : elle déclenche tout le calcul et ne ramène que 10 lignes. Le signe - trie du plus grand au plus petit.
 top10.foreach(println)
 // doit afficher 10 couples, le premier : (132,261823.16...)  puis (138,192951.61...)
 
@@ -40,6 +48,7 @@ val zl = sc.textFile("data/taxi_zone_lookup.csv")
 val zlEntete = zl.first()
 val zones = zl.filter(_ != zlEntete).map(_.split(",").map(_.replace("\"", ""))).map(c => (c(0).toInt, s"${c(2)} (${c(1)})"))
 val resultat = sc.parallelize(top10.toSeq).join(zones).sortBy(-_._2._1)
+// Explication : join associe les lignes qui ont la même clé (le numéro de zone) : on récupère ainsi le nom de chaque zone.
 resultat.collect().foreach { case (zone, (ca, nom)) => println(f"$nom%-45s $ca%,12.2f $$") }
 // doit afficher :
 //   JFK Airport (Queens)                            261,823.16 $
@@ -54,13 +63,13 @@ resultat.collect().foreach { case (zone, (ca, nom)) => println(f"$nom%-45s $ca%,
 //   Midtown South (Manhattan)                        56,988.64 $
 
 // 6. Spark UI (http://localhost:4040), onglet Jobs, job takeOrdered, DAG Visualization
-// reponse : 2 stages. Le shuffle de reduceByKey separe "lire + map" de "agreger + trier".
+// réponse : 2 stages. Le shuffle de reduceByKey sépare "lire + map" de "agréger + trier".
 
 // Bonus - groupByKey contre reduceByKey
 paires.groupByKey().mapValues(_.sum).count()
 paires.reduceByKey(_ + _).count()
 // Spark UI, onglet Stages, colonne Shuffle Write : environ 900 Ko pour groupByKey,
 // environ 6 Ko pour reduceByKey (plus de 100 fois moins) : reduceByKey additionne
-// dans chaque partition AVANT d'envoyer les donnees sur le reseau.
+// dans chaque partition AVANT d'envoyer les données sur le réseau.
 
 :quit

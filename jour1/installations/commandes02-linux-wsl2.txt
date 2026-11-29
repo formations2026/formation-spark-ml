@@ -1,6 +1,6 @@
 # Les lignes qui commencent par # sont des commentaires : inutile de les taper.
 
-# --- Windows seulement : dans PowerShell en administrateur, puis redemarrer l'ordinateur ---
+# --- Windows seulement : dans PowerShell en administrateur, puis redémarrer l'ordinateur ---
 wsl --install
 
 # --- Tout le reste se tape dans le terminal Linux (Ubuntu) ---
@@ -18,15 +18,15 @@ cd formation-spark-ml
 
 python3 -m venv .venv
 source .venv/bin/activate            # la ligne doit commencer par (.venv)
-pip install -r requirements.txt      # 5 a 10 minutes ; fin : Successfully installed ... pyspark-4.x
+pip install -r requirements.txt      # 5 à 10 minutes ; fin : Successfully installed ... pyspark-4.x
 pip show pyspark                     # doit afficher : Version: 4.x
 
-# Les 2 lignes suivantes sont a retaper dans chaque nouveau terminal (apres source .venv/bin/activate)
+# Les 2 lignes suivantes sont à retaper dans chaque nouveau terminal (après source .venv/bin/activate)
 export SPARK_HOME=$(python -c "import pyspark, os; print(os.path.dirname(pyspark.__file__))")
 export SPARK_LOCAL_HOSTNAME=localhost
 
 spark-shell --version        # doit afficher : version 4.x  et  Scala version 2.13
-python scripts/check_env.py  # toutes les lignes en ✔, fin : Tout est pret pour la formation !
+python scripts/check_env.py  # toutes les lignes en ✔, fin : Tout est prêt pour la formation !
 spark-shell                  # doit afficher l'invite  scala>   ; Spark UI : http://localhost:4040
 
 # Dans spark-shell :

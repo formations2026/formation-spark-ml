@@ -1,63 +1,68 @@
-# Demonstration 1 (suite) - Explorer la Spark UI : http://localhost:4040
+# Démonstration 1 (suite) - Explorer la Spark UI : http://localhost:4040
 # Les lignes qui commencent par # ou // sont des commentaires : inutile de les taper.
-# La Spark UI n'existe que tant que spark-shell est ouvert. Port 4040 deja pris ? Elle passe sur 4041 :
-# la bonne adresse est toujours celle affichee par  sc.uiWebUrl
+# La Spark UI n'existe que tant que spark-shell est ouvert. Port 4040 déjà pris ? Elle passe sur 4041 :
+# la bonne adresse est toujours celle affichée par  sc.uiWebUrl
 
-# ===== Dans le terminal, a la racine du depot =====
-# Ouvrir spark-shell en FORCANT Spark 4 (ne tapez jamais spark-shell seul dans un terminal ordinaire) :
+# ===== Dans le terminal, à la racine du dépôt =====
+# OÙ SE PLACER ? Dans le dossier créé par le git clone : c'est « la racine du dépôt ».
+#   Windows : cd C:\formation\formation-spark-ml          Linux, WSL2, macOS : cd ~/formation/formation-spark-ml
+#   C'est de là que les chemins data/trips.csv fonctionnent. Le lanceur spark4 s'y place tout seul.
+# Ouvrir spark-shell en FORÇANT Spark 4 (ne tapez jamais spark-shell seul dans un terminal ordinaire) :
 C:\formation\formation-spark-ml\spark4.ps1          # Windows, dans PowerShell
 bash ~/formation/formation-spark-ml/spark4.sh           # Linux, WSL2, macOS
+# « spark4 n'est pas reconnu » ? Votre dépôt n'est pas à jour : git -C C:\formation\formation-spark-ml pull     (Linux : git -C ~/formation/formation-spark-ml pull)
 # doit afficher : version 4.x, Scala version 2.13, puis l'invite  scala>
 
 // ===== 1. Onglet Jobs : un calcul = un ou plusieurs jobs =====
 sc.uiWebUrl                          // doit afficher : Some(http://localhost:4040)  -> ouvrir cette adresse
 spark.range(1000000L).count()        // doit afficher : 1000000
-// Dans le navigateur, onglet Jobs (rafraichir la page, touche F5) :
+// Dans le navigateur, onglet Jobs (rafraîchir la page, touche F5) :
 //   - "Completed Jobs" : les jobs de votre count(), description "count at <console>"
-//     (Spark 4 l'execute en deux temps : en general 2 jobs pour ce seul count)
-//   - colonne "Tasks" du premier job : autant de taches que de coeurs sur votre machine (local[*])
+//     (Spark 4 l'exécute en deux temps : en général 2 jobs pour ce seul count)
+//   - colonne "Tasks" du premier job : autant de tâches que de cœurs sur votre machine (local[*])
 //   - colonne "Duration" : le temps de chaque job
-//   - "Event Timeline" (lien a deplier en haut) : la frise des jobs dans le temps
+//   - "Event Timeline" (lien à déplier en haut) : la frise des jobs dans le temps
 
-// ===== 2. Le detail d'un job : stages et DAG =====
+// ===== 2. Le détail d'un job : stages et DAG =====
 // Cliquer sur la description d'un job, puis :
-//   - "DAG Visualization" (a deplier) : les boites sont les stages, les points sont les etapes du calcul
+//   - "DAG Visualization" (à déplier) : les boîtes sont les stages, les points sont les étapes du calcul
 //   - tableau "Completed Stages" : cliquer sur un stage
 // Dans la page du stage :
-//   - "Summary Metrics" : duree mini / mediane / maxi des taches (des ecarts enormes = donnees mal reparties)
-//   - tableau "Tasks" tout en bas : une ligne par tache, avec sa duree et le nombre de lignes lues
+//   - "Summary Metrics" : durée mini / médiane / maxi des tâches (des écarts énormes = données mal réparties)
+//   - tableau "Tasks" tout en bas : une ligne par tâche, avec sa durée et le nombre de lignes lues
 
-// 0. D'ou viennent les donnees ? Du git clone : le dossier data/ est a la racine du depot (rien a telecharger).
-//    data/trips.csv (120 000 courses), data/trips.parquet (les memes, en Parquet), data/taxi_zone_lookup.csv (noms des zones)
+// 0. D'où viennent les données ? Du git clone : le dossier data/ est à la racine du dépôt (rien à télécharger).
+//    data/trips.csv (120 000 courses), data/trips.parquet (les mêmes, en Parquet), data/taxi_zone_lookup.csv (noms des zones)
 new java.io.File("data/trips.csv").exists     // doit afficher : true
-// false ? spark-shell n'a pas ete ouvert depuis le depot : taper :quit, puis relancer avec spark4 (ci-dessus)
+// false ? spark-shell n'a pas été ouvert depuis le dépôt : taper :quit, puis relancer avec spark4 (ci-dessus)
 
-// ===== 3. Charger le fil rouge : la lecture cree deja des jobs =====
+// ===== 3. Charger le fil rouge : la lecture crée déjà des jobs =====
 val df = spark.read.option("header", "true").option("inferSchema", "true").csv("data/trips.csv")
 // onglet Jobs : 2 nouveaux jobs "csv at <console>" SANS aucune action de votre part :
-//   Spark lit l'en-tete (1 tache), puis relit tout le fichier pour deviner les types (inferSchema)
+//   Spark lit l'en-tête (1 tâche), puis relit tout le fichier pour deviner les types (inferSchema)
 df.count()                           // doit afficher : 120000
-df.rdd.getNumPartitions              // doit afficher : 3 (selon la machine) = nombre de taches de la lecture
+df.rdd.getNumPartitions              // doit afficher : 3 (selon la machine) = nombre de tâches de la lecture
 
-// ===== 4. Onglet Stages : reperer un shuffle =====
+// ===== 4. Onglet Stages : repérer un shuffle =====
 df.groupBy("PULocationID").count().orderBy(desc("count")).show(3)
 // doit afficher : 161 -> 3509, 237 -> 3277, 132 -> 3071
 // onglet Stages : chercher les colonnes "Shuffle Write" et "Shuffle Read"
-//   un stage ECRIT environ 32 Ko (Shuffle Write), le suivant les RELIT (Shuffle Read) :
-//   c'est le groupBy qui regroupe les lignes d'une meme zone sur la meme partition
+//   un stage ÉCRIT environ 32 Ko (Shuffle Write), le suivant les RELIT (Shuffle Read) :
+//   c'est le groupBy qui regroupe les lignes d'une même zone sur la même partition
 
-// ===== 5. Onglet Storage : ce qui est garde en memoire =====
+// ===== 5. Onglet Storage : ce qui est gardé en mémoire =====
 // onglet Storage : vide pour l'instant
 df.cache()
-df.count()                           // la premiere action apres cache() remplit le cache
-// onglet Storage (rafraichir) : 1 ligne "FileScan csv ...", 3 partitions en cache, taille en memoire
+// Explication : cache() demande à Spark de garder le résultat en mémoire ; rien ne se passe avant la prochaine action.
+df.count()                           // la première action après cache() remplit le cache
+// onglet Storage (rafraîchir) : 1 ligne "FileScan csv ...", 3 partitions en cache, taille en mémoire
 df.count()                           // cette fois, beaucoup plus rapide : comparer les "Duration" dans l'onglet Jobs
-df.unpersist()                       // liberer la memoire ; onglet Storage : de nouveau vide
+df.unpersist()                       // libérer la mémoire ; onglet Storage : de nouveau vide
 
 // ===== 6. Onglet Executors : qui travaille ? =====
 // onglet Executors : une seule ligne, "driver" (en local, le driver fait aussi le travail)
-//   - "Cores" : le nombre de coeurs de votre machine
-//   - "Storage Memory" : la memoire disponible pour le cache
+//   - "Cores" : le nombre de cœurs de votre machine
+//   - "Storage Memory" : la mémoire disponible pour le cache
 // Sur un cluster (TP 3), vous verrez ici une ligne par executor.
 
 // ===== 7. Onglet Environment : la configuration =====
@@ -65,16 +70,16 @@ df.unpersist()                       // liberer la memoire ; onglet Storage : de
 //   spark.master = local[*]      spark.app.name = Spark shell
 // section "Runtime Information" : Java Version 17.x (ou 21.x), Scala Version 2.13.x
 
-// ===== 8. Onglet SQL / DataFrame : les requetes et leur plan =====
-// onglet SQL / DataFrame : une ligne par requete ("count at <console>", "show at <console>"...)
-// cliquer sur la requete "show" du groupBy : le graphe du plan, avec le nombre de lignes a chaque etape
-//   (120 000 lignes lues, puis une ligne par zone apres l'agregation)
+// ===== 8. Onglet SQL / DataFrame : les requêtes et leur plan =====
+// onglet SQL / DataFrame : une ligne par requête ("count at <console>", "show at <console>"...)
+// cliquer sur la requête "show" du groupBy : le graphe du plan, avec le nombre de lignes à chaque étape
+//   (120 000 lignes lues, puis une ligne par zone après l'agrégation)
 
-// ===== A retenir =====
+// ===== À retenir =====
 //   Jobs      : combien de calculs, combien de temps
-//   Stages    : ou sont les shuffles (c'est la que se joue la performance)
+//   Stages    : où sont les shuffles (c'est là que se joue la performance)
 //   Storage   : ce qui est en cache
-//   Executors : qui travaille, avec combien de coeurs et de memoire
-//   SQL       : le plan choisi par Spark pour vos requetes
+//   Executors : qui travaille, avec combien de cœurs et de mémoire
+//   SQL       : le plan choisi par Spark pour vos requêtes
 
 :quit

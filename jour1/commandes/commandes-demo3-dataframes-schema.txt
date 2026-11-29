@@ -1,23 +1,28 @@
-# Demonstration 3 - DataFrames : structure, schema et partitionnement (slide "DataFrames")
+# Démonstration 3 - DataFrames : structure, schéma et partitionnement (slide "DataFrames")
 # Les lignes qui commencent par # (terminal) ou // (spark-shell) sont des commentaires : inutile de les taper.
 
-# ===== Dans le terminal, a la racine du depot =====
-# Ouvrir spark-shell en FORCANT Spark 4 (ne tapez jamais spark-shell seul dans un terminal ordinaire) :
+# ===== Dans le terminal, à la racine du dépôt =====
+# OÙ SE PLACER ? Dans le dossier créé par le git clone : c'est « la racine du dépôt ».
+#   Windows : cd C:\formation\formation-spark-ml          Linux, WSL2, macOS : cd ~/formation/formation-spark-ml
+#   C'est de là que les chemins data/trips.csv fonctionnent. Le lanceur spark4 s'y place tout seul.
+# Ouvrir spark-shell en FORÇANT Spark 4 (ne tapez jamais spark-shell seul dans un terminal ordinaire) :
 C:\formation\formation-spark-ml\spark4.ps1          # Windows, dans PowerShell
 bash ~/formation/formation-spark-ml/spark4.sh           # Linux, WSL2, macOS
+# « spark4 n'est pas reconnu » ? Votre dépôt n'est pas à jour : git -C C:\formation\formation-spark-ml pull     (Linux : git -C ~/formation/formation-spark-ml pull)
 # doit afficher : version 4.x, Scala version 2.13, puis l'invite  scala>
 
 // ===== Dans spark-shell =====
-// 0. D'ou viennent les donnees ? Du git clone : le dossier data/ est a la racine du depot (rien a telecharger).
-//    data/trips.csv (120 000 courses), data/trips.parquet (les memes, en Parquet), data/taxi_zone_lookup.csv (noms des zones)
+// 0. D'où viennent les données ? Du git clone : le dossier data/ est à la racine du dépôt (rien à télécharger).
+//    data/trips.csv (120 000 courses), data/trips.parquet (les mêmes, en Parquet), data/taxi_zone_lookup.csv (noms des zones)
 new java.io.File("data/trips.parquet").exists  // doit afficher : true
-// false ? spark-shell n'a pas ete ouvert depuis le depot : taper :quit, puis relancer avec spark4 (ci-dessus)
+// false ? spark-shell n'a pas été ouvert depuis le dépôt : taper :quit, puis relancer avec spark4 (ci-dessus)
 
 import org.apache.spark.sql.functions._
 import org.apache.spark.sql.types._
 
 val schema = StructType(Seq(StructField("PULocationID", IntegerType), StructField("tpep_pickup_datetime", TimestampNTZType), StructField("total_amount", DoubleType)))
 val df = spark.read.schema(schema).parquet("data/trips.parquet").withColumn("jour", to_date(col("tpep_pickup_datetime")))
+// Explication : withColumn ajoute une colonne calculée ; to_date garde la date sans l'heure.
 
 df.printSchema()
 // doit afficher 4 colonnes : PULocationID: integer, tpep_pickup_datetime: timestamp_ntz, total_amount: double, jour: date
@@ -26,16 +31,17 @@ df.show(3)
 // doit afficher 3 lignes avec les 4 colonnes
 
 df.rdd.getNumPartitions
-// doit afficher un petit nombre (1 a quelques partitions, selon la machine)
+// doit afficher un petit nombre (1 à quelques partitions, selon la machine)
 
 df.write.mode("overwrite").partitionBy("jour").parquet("out/trips")
+// Explication : partitionBy range les fichiers sur le disque, un dossier par valeur de la colonne (ici un par jour).
 new java.io.File("out/trips").list().count(_.startsWith("jour="))
 // doit afficher : 31   (un dossier jour=2024-01-xx par jour ; regarder le dossier out/trips)
 
-// La meme requete en SQL et en DataFrame : meme plan physique
+// La même requête en SQL et en DataFrame : même plan physique
 df.createOrReplaceTempView("t")
 spark.sql("SELECT PULocationID, SUM(total_amount) AS ca FROM t GROUP BY PULocationID").explain()
 df.groupBy("PULocationID").agg(sum("total_amount").as("ca")).explain()
-// les deux plans affiches sont identiques : HashAggregate ... Exchange hashpartitioning ... FileScan parquet
+// les deux plans affichés sont identiques : HashAggregate ... Exchange hashpartitioning ... FileScan parquet
 
 :quit

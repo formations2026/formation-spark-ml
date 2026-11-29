@@ -1,42 +1,46 @@
 # TP 3 - Le fil rouge sur un cluster + HDFS (50 min) - toutes les commandes
-# Enonce : jour1/TP3_cluster/README.md
+# Énoncé : jour1/TP3_cluster/README.md
 # Les lignes qui commencent par # sont des commentaires : inutile de les taper.
-# A faire sous Linux, macOS, WSL2 ou dans le conteneur de jour1/installations/03-docker-desktop (pas dans PowerShell).
+# À faire sous Linux, macOS, WSL2 ou dans le conteneur de jour1/installations/03-docker-desktop (pas dans PowerShell).
 
-# ===== Partie A - Cluster Standalone sur votre poste (20 min), a la racine du depot =====
+# ===== Partie A - Cluster Standalone sur votre poste (20 min), à la racine du dépôt =====
 bash jour1/TP3_cluster/start_cluster_local.sh
+# Explication : ce script démarre 2 programmes sur votre poste : un master (il distribue le travail) et un worker (il l'exécute).
 # doit afficher : Master  : spark://127.0.0.1:7077  (UI http://localhost:8080)
-#                 Worker  : 2 coeurs, 1 Go
+#                 Worker  : 2 cœurs, 1 Go
 
 spark-shell --master spark://127.0.0.1:7077 -i jour1/TP3_cluster/tp2_cluster.scala
-# doit afficher : Master : spark://127.0.0.1:7077 — donnees : data
-#                 puis le meme top 10 qu'au TP 2 :  1. JFK Airport (Queens)  261,823.16 $
-# Ouvrir http://localhost:8080 : 1 worker, 2 coeurs, votre application.
+# Explication : avec --master spark://…, spark-shell n'exécute plus en local : il envoie le travail au cluster. Le code du TP 2 ne change pas.
+# doit afficher : Master : spark://127.0.0.1:7077 — données : data
+#                 puis le même top 10 qu'au TP 2 :  1. JFK Airport (Queens)  261,823.16 $
+# Ouvrir http://localhost:8080 : 1 worker, 2 cœurs, votre application.
 :quit
 
-# Bonus : un 2e worker (copier la commande "nohup ..." affichee par le script de demarrage), puis relancer
+# Bonus : un 2e worker (copier la commande "nohup ..." affichée par le script de démarrage), puis relancer
 spark-shell --master spark://127.0.0.1:7077 -i jour1/TP3_cluster/tp2_cluster.scala
 # http://localhost:8080 : 2 workers. Sur un portable, le job n'est souvent PAS plus rapide.
 :quit
 
 bash jour1/TP3_cluster/stop_cluster_local.sh
 
-# ===== Partie B - Cluster + HDFS en conteneurs (30 min, Docker Desktop lance) =====
+# ===== Partie B - Cluster + HDFS en conteneurs (30 min, Docker Desktop lancé) =====
 cd jour1/TP3_cluster
 cp .env.example .env
 docker compose up -d
+# Explication : 4 conteneurs démarrent : namenode et datanode (HDFS, le stockage), spark-master et spark-worker-1 (le calcul).
 docker compose ps
 # doit afficher 4 conteneurs "running" : namenode, datanode, spark-master, spark-worker-1
 
 docker compose exec namenode hdfs dfs -mkdir -p /data
 docker compose exec namenode hdfs dfs -put /workspace/data/trips.csv /workspace/data/taxi_zone_lookup.csv /data
+# Explication : -put copie les fichiers de votre poste vers HDFS, où ils sont découpés en blocs et répartis.
 docker compose exec namenode hdfs dfs -ls /data
 # doit afficher 2 fichiers : /data/taxi_zone_lookup.csv et /data/trips.csv
 # http://localhost:9870 > Utilities > Browse the file system : trips.csv tient dans 1 bloc (12 Mo < 128 Mo)
 
 docker compose exec -e DATA=hdfs://namenode:8020/data spark-master spark-shell --master spark://spark-master:7077 -i /workspace/jour1/TP3_cluster/tp2_cluster.scala
-# doit afficher : donnees : hdfs://namenode:8020/data  puis le meme top 10 (JFK Airport en tete)
-# http://localhost:8080 : l'application, le worker, les coeurs utilises
+# doit afficher : données : hdfs://namenode:8020/data  puis le même top 10 (JFK Airport en tête)
+# http://localhost:8080 : l'application, le worker, les cœurs utilisés
 :quit
 
 docker compose down -v

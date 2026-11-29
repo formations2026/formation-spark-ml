@@ -1,18 +1,22 @@
-# TP 1 - Premier contact (30 min) - toutes les commandes, avec les reponses
-# Enonce : jour1/TP1_premier_contact.scala
+# TP 1 - Premier contact (30 min) - toutes les commandes, avec les réponses
+# Énoncé : jour1/TP1_premier_contact.scala
 # Les lignes qui commencent par # (terminal) ou // (spark-shell) sont des commentaires : inutile de les taper.
 
-# ===== Dans le terminal, a la racine du depot (terminal prepare : voir jour1/installations/) =====
-# Ouvrir spark-shell en FORCANT Spark 4 (ne tapez jamais spark-shell seul dans un terminal ordinaire) :
+# ===== Dans le terminal, à la racine du dépôt (terminal préparé : voir jour1/installations/) =====
+# OÙ SE PLACER ? Dans le dossier créé par le git clone : c'est « la racine du dépôt ».
+#   Windows : cd C:\formation\formation-spark-ml          Linux, WSL2, macOS : cd ~/formation/formation-spark-ml
+#   C'est de là que les chemins data/trips.csv fonctionnent. Le lanceur spark4 s'y place tout seul.
+# Ouvrir spark-shell en FORÇANT Spark 4 (ne tapez jamais spark-shell seul dans un terminal ordinaire) :
 C:\formation\formation-spark-ml\spark4.ps1          # Windows, dans PowerShell
 bash ~/formation/formation-spark-ml/spark4.sh           # Linux, WSL2, macOS
+# « spark4 n'est pas reconnu » ? Votre dépôt n'est pas à jour : git -C C:\formation\formation-spark-ml pull     (Linux : git -C ~/formation/formation-spark-ml pull)
 # doit afficher : version 4.x, Scala version 2.13, puis l'invite  scala>
 
 // ===== Dans spark-shell =====
-// 0. D'ou viennent les donnees ? Du git clone : le dossier data/ est a la racine du depot (rien a telecharger).
-//    data/trips.csv (120 000 courses), data/trips.parquet (les memes, en Parquet), data/taxi_zone_lookup.csv (noms des zones)
+// 0. D'où viennent les données ? Du git clone : le dossier data/ est à la racine du dépôt (rien à télécharger).
+//    data/trips.csv (120 000 courses), data/trips.parquet (les mêmes, en Parquet), data/taxi_zone_lookup.csv (noms des zones)
 new java.io.File("data/trips.csv").exists     // doit afficher : true
-// false ? spark-shell n'a pas ete ouvert depuis le depot : taper :quit, puis relancer avec spark4 (ci-dessus)
+// false ? spark-shell n'a pas été ouvert depuis le dépôt : taper :quit, puis relancer avec spark4 (ci-dessus)
 
 
 // 1. La version de Spark et l'adresse de la Spark UI
@@ -21,20 +25,23 @@ println(s"Spark ${spark.version} — Spark UI : ${sc.uiWebUrl.getOrElse("?")}")
 
 // 2. Charger data/trips.csv et compter les lignes
 val df = spark.read.option("header", "true").option("inferSchema", "true").csv("data/trips.csv")
+// Explication : header = la 1re ligne du fichier contient les noms de colonnes ; inferSchema = Spark relit le fichier pour deviner les types (pratique, mais plus lent).
 println(s"Nombre de courses : ${df.count()}")
 // doit afficher : Nombre de courses : 120000
 
-// 3. Le schema et 5 lignes
+// 3. Le schéma et 5 lignes
 df.printSchema()
-// doit afficher : 19 colonnes, de VendorID a Airport_fee
+// Explication : printSchema() donne le nom et le type de chaque colonne : c'est la structure du DataFrame.
+// doit afficher : 19 colonnes, de VendorID à Airport_fee
 df.select("tpep_pickup_datetime", "PULocationID", "trip_distance", "total_amount").show(5)
-// doit afficher : 5 lignes, la premiere : 2024-01-16 08:37:19 | 87 | 6.55 | 41.42
+// doit afficher : 5 lignes, la première : 2024-01-16 08:37:19 | 87 | 6.55 | 41.42
 
 // 4. Les partitions, puis la Spark UI
 println(s"Partitions : ${df.rdd.getNumPartitions}")
-// doit afficher : Partitions : 3   (le nombre depend de votre machine)
+// Explication : une partition = un morceau des données, traité par une tâche. Plus de partitions = plus de tâches en parallèle.
+// doit afficher : Partitions : 3   (le nombre dépend de votre machine)
 // Ouvrir http://localhost:4040, onglet Jobs : le job du count() a 2 stages ;
-// le premier stage a autant de taches que de partitions.
+// le premier stage a autant de tâches que de partitions.
 
 // Bonus - CSV ou Parquet ?
 def chrono[T](bloc: => T): Double = { val t = System.nanoTime; bloc; (System.nanoTime - t) / 1e9 }
@@ -42,6 +49,6 @@ val tCsv = chrono(spark.read.option("header", "true").option("inferSchema", "tru
 val tPq  = chrono(spark.read.parquet("data/trips.parquet").count())
 println(f"CSV : $tCsv%.2f s — Parquet : $tPq%.2f s")
 // doit afficher deux temps (par exemple CSV : 0.86 s — Parquet : 0.76 s) : Parquet est le plus rapide
-// (format en colonnes, compresse, schema deja dans le fichier)
+// (format en colonnes, compressé, schéma déjà dans le fichier)
 
 :quit
