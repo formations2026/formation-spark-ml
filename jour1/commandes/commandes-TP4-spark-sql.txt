@@ -1,25 +1,30 @@
-# TP 4 - Le fil rouge en DataFrames et Spark SQL (45 min) - toutes les commandes, avec les reponses
-# Enonce : jour1/TP4_spark_sql.scala
+# TP 4 - Le fil rouge en DataFrames et Spark SQL (45 min) - toutes les commandes, avec les réponses
+# Énoncé : jour1/TP4_spark_sql.scala
 # Les lignes qui commencent par # (terminal) ou // (spark-shell) sont des commentaires : inutile de les taper.
 
-# ===== Dans le terminal, a la racine du depot =====
-# Ouvrir spark-shell en FORCANT Spark 4 (ne tapez jamais spark-shell seul dans un terminal ordinaire) :
+# ===== Dans le terminal, à la racine du dépôt =====
+# OÙ SE PLACER ? Dans le dossier créé par le git clone : c'est « la racine du dépôt ».
+#   Windows : cd C:\formation\formation-spark-ml          Linux, WSL2, macOS : cd ~/formation/formation-spark-ml
+#   C'est de là que les chemins data/trips.csv fonctionnent. Le lanceur spark4 s'y place tout seul.
+# Ouvrir spark-shell en FORÇANT Spark 4 (ne tapez jamais spark-shell seul dans un terminal ordinaire) :
 C:\formation\formation-spark-ml\spark4.ps1          # Windows, dans PowerShell
 bash ~/formation/formation-spark-ml/spark4.sh           # Linux, WSL2, macOS
+# « spark4 n'est pas reconnu » ? Votre dépôt n'est pas à jour : git -C C:\formation\formation-spark-ml pull     (Linux : git -C ~/formation/formation-spark-ml pull)
 # doit afficher : version 4.x, Scala version 2.13, puis l'invite  scala>
 
 // ===== Dans spark-shell =====
-// 0. D'ou viennent les donnees ? Du git clone : le dossier data/ est a la racine du depot (rien a telecharger).
-//    data/trips.csv (120 000 courses), data/trips.parquet (les memes, en Parquet), data/taxi_zone_lookup.csv (noms des zones)
+// 0. D'où viennent les données ? Du git clone : le dossier data/ est à la racine du dépôt (rien à télécharger).
+//    data/trips.csv (120 000 courses), data/trips.parquet (les mêmes, en Parquet), data/taxi_zone_lookup.csv (noms des zones)
 new java.io.File("data/trips.parquet").exists  // doit afficher : true
-// false ? spark-shell n'a pas ete ouvert depuis le depot : taper :quit, puis relancer avec spark4 (ci-dessus)
+// false ? spark-shell n'a pas été ouvert depuis le dépôt : taper :quit, puis relancer avec spark4 (ci-dessus)
 
 import org.apache.spark.sql.functions._
 import org.apache.spark.sql.types._
 
-// 1. Lire trips.parquet avec un schema explicite
+// 1. Lire trips.parquet avec un schéma explicite
 val schema = StructType(Seq(StructField("tpep_pickup_datetime", TimestampNTZType), StructField("PULocationID", IntegerType), StructField("DOLocationID", IntegerType), StructField("trip_distance", DoubleType), StructField("total_amount", DoubleType)))
 val trips = spark.read.schema(schema).parquet("data/trips.parquet")
+// Explication : avec un schéma explicite, Spark n'a pas à deviner les types, et ne lit dans le fichier Parquet que ces 5 colonnes.
 trips.printSchema()
 // doit afficher 5 colonnes : tpep_pickup_datetime: timestamp_ntz, PULocationID: integer, DOLocationID: integer,
 //                            trip_distance: double, total_amount: double
@@ -28,42 +33,46 @@ val zones = spark.read.option("header", "true").option("inferSchema", "true").cs
 // 2. Les vues SQL
 trips.createOrReplaceTempView("trips")
 zones.createOrReplaceTempView("zones")
+// Explication : une vue temporaire donne un nom SQL à un DataFrame ; aucune donnée n'est copiée.
 
-// 3a. SQL : top 10 des zones de depart
+// 3a. SQL : top 10 des zones de départ
 val top10 = spark.sql("SELECT z.Zone, z.Borough, ROUND(SUM(t.total_amount), 2) AS ca, COUNT(*) AS courses FROM trips t JOIN zones z ON t.PULocationID = z.LocationID GROUP BY z.Zone, z.Borough ORDER BY ca DESC LIMIT 10")
 top10.show(false)
-// doit afficher le meme top 10 qu'au TP 2 :
+// doit afficher le même top 10 qu'au TP 2 :
 //   JFK Airport       | Queens    | 261823.16 | 3071
 //   LaGuardia Airport | Queens    | 192951.61 | 2231
 //   Midtown Center    | Manhattan |  88523.13 | 3509   ...
 
 // 3b. SQL : courses et chiffre d'affaires par heure
 spark.sql("SELECT HOUR(tpep_pickup_datetime) AS heure, COUNT(*) AS courses, ROUND(SUM(total_amount), 0) AS ca FROM trips GROUP BY heure ORDER BY heure").show(24)
-// doit afficher 24 lignes ; le pic est a 18 h : 8708 courses, 237595 $
+// doit afficher 24 lignes ; le pic est à 18 h : 8708 courses, 237595 $
 
 // 4. API DataFrame : classement des arrondissements
 val parBorough = trips.join(zones, trips("PULocationID") === zones("LocationID")).groupBy("Borough").agg(round(sum("total_amount"), 2).as("ca"), count("*").as("courses")).orderBy(desc("ca"))
+// Explication : la même logique qu'en SQL, écrite avec l'API DataFrame : Catalyst produit le même plan d'exécution.
 parBorough.show()
 // doit afficher : Manhattan 2386629.73 | Queens 609599.88 | Brooklyn 179542.59 | Bronx 62184.06 | Staten Island 35505.18 | EWR 1718.26
 
-// 5. Ecrire en Parquet, partitionne par jour
+// 5. Écrire en Parquet, partitionné par jour
 trips.withColumn("jour", to_date(col("tpep_pickup_datetime"))).write.mode("overwrite").partitionBy("jour").parquet("out/trips_par_jour")
+// Explication : partitionBy("jour") crée un dossier par jour ; une requête sur un seul jour ne lira que son dossier.
 new java.io.File("out/trips_par_jour").list().count(_.startsWith("jour="))
 // doit afficher : 31   (31 dossiers jour=2024-01-xx)
 
 // Bonus 1 - explain()
 top10.explain()
-// chercher dans le plan : BroadcastHashJoin (la petite table des zones est envoyee a tous les executors)
+// chercher dans le plan : BroadcastHashJoin (la petite table des zones est envoyée à tous les executors)
 
 // Bonus 2 - ANSI SQL dans Spark 4
 spark.sql("SELECT total_amount / trip_distance FROM trips WHERE trip_distance = 0").show()
-// doit afficher une ERREUR : [DIVIDE_BY_ZERO] Division by zero  (c'est voulu : ANSI SQL par defaut)
+// doit afficher une ERREUR : [DIVIDE_BY_ZERO] Division by zero  (c'est voulu : ANSI SQL par défaut)
 spark.sql("SELECT ROUND(AVG(try_divide(total_amount, trip_distance)), 2) AS prix_moyen_par_mile FROM trips").show()
 // doit afficher : 11.54
 
 // Pour aller plus loin - le Dataset type
 import spark.implicits._
 val ds = trips.select("PULocationID", "trip_distance", "total_amount").as[(Int, Double, Double)]
+// Explication : Dataset typé = le compilateur connaît le type de chaque colonne ; une erreur de type est détectée avant l'exécution.
 ds.filter { case (_, distance, _) => distance > 10 }.count()
 // doit afficher : 8871
 
