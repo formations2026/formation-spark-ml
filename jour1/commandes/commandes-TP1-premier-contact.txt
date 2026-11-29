@@ -40,6 +40,8 @@ df.select("tpep_pickup_datetime", "PULocationID", "trip_distance", "total_amount
 println(s"Partitions : ${df.rdd.getNumPartitions}")
 // Explication : une partition = un morceau des données, traité par une tâche. Plus de partitions = plus de tâches en parallèle.
 // doit afficher : Partitions : 3   (le nombre dépend de votre machine)
+// Pourquoi 3 ? Le fichier fait 12 Mo. Spark le découpe en morceaux de 4 Mo au plus : 12 / 4 = 3 morceaux = 3 partitions,
+//   donc 3 tâches pour le lire. Sur un poste à 2 cœurs seulement, vous verrez 2 : le découpage dépend aussi du nombre de cœurs.
 // Ouvrir http://localhost:4040, onglet Jobs : le job du count() a 2 stages ;
 // le premier stage a autant de tâches que de partitions.
 

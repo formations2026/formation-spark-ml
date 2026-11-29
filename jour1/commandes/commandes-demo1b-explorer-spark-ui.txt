@@ -45,10 +45,15 @@ val df = spark.read.option("header", "true").option("inferSchema", "true").csv("
 //   Spark lit l'en-tête (1 tâche), puis relit tout le fichier pour deviner les types (inferSchema)
 df.count()                           // doit afficher : 120000
 df.rdd.getNumPartitions              // doit afficher : 3 (selon la machine) = nombre de tâches de la lecture
+// Pourquoi 3 ? Le fichier fait 12 Mo. Spark le découpe en morceaux de 4 Mo au plus : 12 / 4 = 3 morceaux = 3 partitions,
+//   donc 3 tâches pour le lire. Sur un poste à 2 cœurs seulement, vous verrez 2 : le découpage dépend aussi du nombre de cœurs.
 
 // ===== 4. Onglet Stages : repérer un shuffle =====
 df.groupBy("PULocationID").count().orderBy(desc("count")).show(3)
-// doit afficher : 161 -> 3509, 237 -> 3277, 132 -> 3071
+// doit afficher un tableau de 3 lignes : la zone 161 a 3509 courses, la zone 237 en a 3277, la zone 132 en a 3071
+//   (161 = Midtown Center, 237 = Upper East Side South, 132 = JFK Airport : les 3 zones de départ les plus fréquentées)
+// Comment lire la commande : groupBy("PULocationID") regroupe les courses par zone de départ ; count() compte chaque groupe ;
+//   orderBy(desc("count")) trie du plus grand au plus petit ; show(3) n'affiche que les 3 premières lignes.
 // onglet Stages : chercher les colonnes "Shuffle Write" et "Shuffle Read"
 //   un stage ÉCRIT environ 32 Ko (Shuffle Write), le suivant les RELIT (Shuffle Read) :
 //   c'est le groupBy qui regroupe les lignes d'une même zone sur la même partition
