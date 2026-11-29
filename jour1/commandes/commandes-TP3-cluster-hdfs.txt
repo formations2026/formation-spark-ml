@@ -1,0 +1,43 @@
+# TP 3 - Le fil rouge sur un cluster + HDFS (50 min) - toutes les commandes
+# Enonce : jour1/TP3_cluster/README.md
+# Les lignes qui commencent par # sont des commentaires : inutile de les taper.
+# A faire sous Linux, macOS, WSL2 ou dans le conteneur de installations/03-docker-desktop (pas dans PowerShell).
+
+# ===== Partie A - Cluster Standalone sur votre poste (20 min), a la racine du depot =====
+bash jour1/TP3_cluster/start_cluster_local.sh
+# doit afficher : Master  : spark://127.0.0.1:7077  (UI http://localhost:8080)
+#                 Worker  : 2 coeurs, 1 Go
+
+spark-shell --master spark://127.0.0.1:7077 -i jour1/TP3_cluster/tp2_cluster.scala
+# doit afficher : Master : spark://127.0.0.1:7077 — donnees : data
+#                 puis le meme top 10 qu'au TP 2 :  1. JFK Airport (Queens)  261,823.16 $
+# Ouvrir http://localhost:8080 : 1 worker, 2 coeurs, votre application.
+:quit
+
+# Bonus : un 2e worker (copier la commande "nohup ..." affichee par le script de demarrage), puis relancer
+spark-shell --master spark://127.0.0.1:7077 -i jour1/TP3_cluster/tp2_cluster.scala
+# http://localhost:8080 : 2 workers. Sur un portable, le job n'est souvent PAS plus rapide.
+:quit
+
+bash jour1/TP3_cluster/stop_cluster_local.sh
+
+# ===== Partie B - Cluster + HDFS en conteneurs (30 min, Docker Desktop lance) =====
+cd jour1/TP3_cluster
+cp .env.example .env
+docker compose up -d
+docker compose ps
+# doit afficher 4 conteneurs "running" : namenode, datanode, spark-master, spark-worker-1
+
+docker compose exec namenode hdfs dfs -mkdir -p /data
+docker compose exec namenode hdfs dfs -put /workspace/data/trips.csv /workspace/data/taxi_zone_lookup.csv /data
+docker compose exec namenode hdfs dfs -ls /data
+# doit afficher 2 fichiers : /data/taxi_zone_lookup.csv et /data/trips.csv
+# http://localhost:9870 > Utilities > Browse the file system : trips.csv tient dans 1 bloc (12 Mo < 128 Mo)
+
+docker compose exec -e DATA=hdfs://namenode:8020/data spark-master spark-shell --master spark://spark-master:7077 -i /workspace/jour1/TP3_cluster/tp2_cluster.scala
+# doit afficher : donnees : hdfs://namenode:8020/data  puis le meme top 10 (JFK Airport en tete)
+# http://localhost:8080 : l'application, le worker, les coeurs utilises
+:quit
+
+docker compose down -v
+cd ../..

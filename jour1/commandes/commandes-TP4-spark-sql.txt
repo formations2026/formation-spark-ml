@@ -1,0 +1,62 @@
+# TP 4 - Le fil rouge en DataFrames et Spark SQL (45 min) - toutes les commandes, avec les reponses
+# Enonce : jour1/TP4_spark_sql.scala
+# Les lignes qui commencent par # (terminal) ou // (spark-shell) sont des commentaires : inutile de les taper.
+
+# ===== Dans le terminal, a la racine du depot =====
+spark-shell
+
+// ===== Dans spark-shell =====
+import org.apache.spark.sql.functions._
+import org.apache.spark.sql.types._
+
+// 1. Lire trips.parquet avec un schema explicite
+val schema = StructType(Seq(StructField("tpep_pickup_datetime", TimestampNTZType), StructField("PULocationID", IntegerType), StructField("DOLocationID", IntegerType), StructField("trip_distance", DoubleType), StructField("total_amount", DoubleType)))
+val trips = spark.read.schema(schema).parquet("data/trips.parquet")
+trips.printSchema()
+// doit afficher 5 colonnes : tpep_pickup_datetime: timestamp_ntz, PULocationID: integer, DOLocationID: integer,
+//                            trip_distance: double, total_amount: double
+val zones = spark.read.option("header", "true").option("inferSchema", "true").csv("data/taxi_zone_lookup.csv")
+
+// 2. Les vues SQL
+trips.createOrReplaceTempView("trips")
+zones.createOrReplaceTempView("zones")
+
+// 3a. SQL : top 10 des zones de depart
+val top10 = spark.sql("SELECT z.Zone, z.Borough, ROUND(SUM(t.total_amount), 2) AS ca, COUNT(*) AS courses FROM trips t JOIN zones z ON t.PULocationID = z.LocationID GROUP BY z.Zone, z.Borough ORDER BY ca DESC LIMIT 10")
+top10.show(false)
+// doit afficher le meme top 10 qu'au TP 2 :
+//   JFK Airport       | Queens    | 261823.16 | 3071
+//   LaGuardia Airport | Queens    | 192951.61 | 2231
+//   Midtown Center    | Manhattan |  88523.13 | 3509   ...
+
+// 3b. SQL : courses et chiffre d'affaires par heure
+spark.sql("SELECT HOUR(tpep_pickup_datetime) AS heure, COUNT(*) AS courses, ROUND(SUM(total_amount), 0) AS ca FROM trips GROUP BY heure ORDER BY heure").show(24)
+// doit afficher 24 lignes ; le pic est a 18 h : 8708 courses, 237595 $
+
+// 4. API DataFrame : classement des arrondissements
+val parBorough = trips.join(zones, trips("PULocationID") === zones("LocationID")).groupBy("Borough").agg(round(sum("total_amount"), 2).as("ca"), count("*").as("courses")).orderBy(desc("ca"))
+parBorough.show()
+// doit afficher : Manhattan 2386629.73 | Queens 609599.88 | Brooklyn 179542.59 | Bronx 62184.06 | Staten Island 35505.18 | EWR 1718.26
+
+// 5. Ecrire en Parquet, partitionne par jour
+trips.withColumn("jour", to_date(col("tpep_pickup_datetime"))).write.mode("overwrite").partitionBy("jour").parquet("out/trips_par_jour")
+new java.io.File("out/trips_par_jour").list().count(_.startsWith("jour="))
+// doit afficher : 31   (31 dossiers jour=2024-01-xx)
+
+// Bonus 1 - explain()
+top10.explain()
+// chercher dans le plan : BroadcastHashJoin (la petite table des zones est envoyee a tous les executors)
+
+// Bonus 2 - ANSI SQL dans Spark 4
+spark.sql("SELECT total_amount / trip_distance FROM trips WHERE trip_distance = 0").show()
+// doit afficher une ERREUR : [DIVIDE_BY_ZERO] Division by zero  (c'est voulu : ANSI SQL par defaut)
+spark.sql("SELECT ROUND(AVG(try_divide(total_amount, trip_distance)), 2) AS prix_moyen_par_mile FROM trips").show()
+// doit afficher : 11.54
+
+// Pour aller plus loin - le Dataset type
+import spark.implicits._
+val ds = trips.select("PULocationID", "trip_distance", "total_amount").as[(Int, Double, Double)]
+ds.filter { case (_, distance, _) => distance > 10 }.count()
+// doit afficher : 8871
+
+:quit

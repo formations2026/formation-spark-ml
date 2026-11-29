@@ -1,0 +1,39 @@
+# TP 1 - Premier contact (30 min) - toutes les commandes, avec les reponses
+# Enonce : jour1/TP1_premier_contact.scala
+# Les lignes qui commencent par # (terminal) ou // (spark-shell) sont des commentaires : inutile de les taper.
+
+# ===== Dans le terminal, a la racine du depot (terminal prepare : voir installations/) =====
+spark-shell                  # doit afficher : version 4.x, Scala version 2.13, puis l'invite  scala>
+
+// ===== Dans spark-shell =====
+
+// 1. La version de Spark et l'adresse de la Spark UI
+println(s"Spark ${spark.version} — Spark UI : ${sc.uiWebUrl.getOrElse("?")}")
+// doit afficher : Spark 4.x — Spark UI : http://localhost:4040
+
+// 2. Charger data/trips.csv et compter les lignes
+val df = spark.read.option("header", "true").option("inferSchema", "true").csv("data/trips.csv")
+println(s"Nombre de courses : ${df.count()}")
+// doit afficher : Nombre de courses : 120000
+
+// 3. Le schema et 5 lignes
+df.printSchema()
+// doit afficher : 19 colonnes, de VendorID a Airport_fee
+df.select("tpep_pickup_datetime", "PULocationID", "trip_distance", "total_amount").show(5)
+// doit afficher : 5 lignes, la premiere : 2024-01-16 08:37:19 | 87 | 6.55 | 41.42
+
+// 4. Les partitions, puis la Spark UI
+println(s"Partitions : ${df.rdd.getNumPartitions}")
+// doit afficher : Partitions : 3   (le nombre depend de votre machine)
+// Ouvrir http://localhost:4040, onglet Jobs : le job du count() a 2 stages ;
+// le premier stage a autant de taches que de partitions.
+
+// Bonus - CSV ou Parquet ?
+def chrono[T](bloc: => T): Double = { val t = System.nanoTime; bloc; (System.nanoTime - t) / 1e9 }
+val tCsv = chrono(spark.read.option("header", "true").option("inferSchema", "true").csv("data/trips.csv").count())
+val tPq  = chrono(spark.read.parquet("data/trips.parquet").count())
+println(f"CSV : $tCsv%.2f s — Parquet : $tPq%.2f s")
+// doit afficher deux temps (par exemple CSV : 0.86 s — Parquet : 0.76 s) : Parquet est le plus rapide
+// (format en colonnes, compresse, schema deja dans le fichier)
+
+:quit
