@@ -13,5 +13,6 @@ services:
     ports:
       - "4040:4040"               # Spark UI
       - "4041:4041"               # Spark UI d'un second spark-shell
+      - "8080:8080"               # UI du master (TP 3, partie A)
     stdin_open: true
     tty: true

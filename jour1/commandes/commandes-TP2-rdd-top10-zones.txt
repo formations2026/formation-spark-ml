@@ -1,0 +1,58 @@
+# TP 2 - Top 10 des zones avec les RDD (30 min) - toutes les commandes, avec les reponses
+# Enonce : jour1/TP2_rdd_top10_zones.scala
+# Les lignes qui commencent par # (terminal) ou // (spark-shell) sont des commentaires : inutile de les taper.
+
+# ===== Dans le terminal, a la racine du depot =====
+spark-shell
+
+// ===== Dans spark-shell =====
+
+// 1. Charger trips.csv en RDD de lignes et retirer l'en-tete
+val lignes = sc.textFile("data/trips.csv")
+val entete = lignes.first()
+val courses = lignes.filter(_ != entete)
+println(courses.count())
+// doit afficher : 120000
+
+// 2. PairRDD (PULocationID, total_amount) : colonnes 7 et 16
+val paires = courses.map(_.split(",")).map(c => (c(7).toInt, c(16).toDouble))
+paires.take(3).foreach(println)
+// doit afficher : (87,41.42)  (144,31.48)  (141,31.69)
+
+// 3. Chiffre d'affaires par zone
+val caParZone = paires.reduceByKey(_ + _)
+
+// 4. Le top 10
+val top10 = caParZone.takeOrdered(10)(Ordering.by[(Int, Double), Double](-_._2))
+top10.foreach(println)
+// doit afficher 10 couples, le premier : (132,261823.16...)  puis (138,192951.61...)
+
+// 5. Le nom des zones : join avec taxi_zone_lookup.csv
+val zl = sc.textFile("data/taxi_zone_lookup.csv")
+val zlEntete = zl.first()
+val zones = zl.filter(_ != zlEntete).map(_.split(",").map(_.replace("\"", ""))).map(c => (c(0).toInt, s"${c(2)} (${c(1)})"))
+val resultat = sc.parallelize(top10.toSeq).join(zones).sortBy(-_._2._1)
+resultat.collect().foreach { case (zone, (ca, nom)) => println(f"$nom%-45s $ca%,12.2f $$") }
+// doit afficher :
+//   JFK Airport (Queens)                            261,823.16 $
+//   LaGuardia Airport (Queens)                      192,951.61 $
+//   Midtown Center (Manhattan)                       88,523.13 $
+//   Upper East Side South (Manhattan)                82,123.69 $
+//   Upper East Side North (Manhattan)                74,614.89 $
+//   Midtown East (Manhattan)                         70,883.36 $
+//   Times Sq/Theatre District (Manhattan)            69,135.17 $
+//   Penn Station/Madison Sq West (Manhattan)         61,536.69 $
+//   Midtown North (Manhattan)                        57,670.40 $
+//   Midtown South (Manhattan)                        56,988.64 $
+
+// 6. Spark UI (http://localhost:4040), onglet Jobs, job takeOrdered, DAG Visualization
+// reponse : 2 stages. Le shuffle de reduceByKey separe "lire + map" de "agreger + trier".
+
+// Bonus - groupByKey contre reduceByKey
+paires.groupByKey().mapValues(_.sum).count()
+paires.reduceByKey(_ + _).count()
+// Spark UI, onglet Stages, colonne Shuffle Write : environ 900 Ko pour groupByKey,
+// environ 6 Ko pour reduceByKey (plus de 100 fois moins) : reduceByKey additionne
+// dans chaque partition AVANT d'envoyer les donnees sur le reseau.
+
+:quit

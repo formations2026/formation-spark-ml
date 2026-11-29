@@ -1,0 +1,2 @@
+# Les scripts shell gardent des fins de ligne Unix, meme clones sous Windows (sinon bash les refuse dans WSL2 ou Docker)
+*.sh text eol=lf
