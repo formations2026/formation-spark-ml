@@ -1,0 +1,11 @@
+docker --version
+docker compose version
+
+git clone -b participants https://github.com/formations2026/formation-spark-ml.git
+cd formation-spark-ml
+cd installations/03-docker-desktop
+
+docker compose build
+docker compose run --rm spark python scripts/check_env.py
+docker compose run --rm --service-ports spark spark-shell
+docker compose run --rm --service-ports spark bash
