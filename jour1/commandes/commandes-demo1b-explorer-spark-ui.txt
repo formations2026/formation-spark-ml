@@ -17,9 +17,12 @@ bash ~/formation/formation-spark-ml/spark4.sh           # Linux, WSL2, macOS
 sc.uiWebUrl                          // doit afficher : Some(http://localhost:4040)  -> ouvrir cette adresse
 spark.range(1000000L).count()        // doit afficher : 1000000
 // Dans le navigateur, onglet Jobs (rafraîchir la page, touche F5) :
-//   - "Completed Jobs" : les jobs de votre count(), description "count at <console>"
+//   - "Completed Jobs" : les jobs de votre count(). La colonne Description affiche un nom interne
+//     ($anonfun$withThreadLocalCaptured… at CompletableFuture.java) : c'est normal. Le vrai nom de votre commande,
+//     "count at <console>", se lit dans l'onglet SQL / DataFrame (étape 8).
 //     (Spark 4 l'exécute en deux temps : en général 2 jobs pour ce seul count)
 //   - colonne "Tasks" du premier job : autant de tâches que de cœurs sur votre machine (local[*])
+//     le job suivant affiche "1/1 (20 skipped)" : une seule tâche additionne les sous-totaux, les autres ne sont pas refaites
 //   - colonne "Duration" : le temps de chaque job
 //   - "Event Timeline" (lien à déplier en haut) : la frise des jobs dans le temps
 
@@ -72,6 +75,7 @@ df.unpersist()                       // libérer la mémoire ; onglet Storage : 
 
 // ===== 8. Onglet SQL / DataFrame : les requêtes et leur plan =====
 // onglet SQL / DataFrame : une ligne par requête ("count at <console>", "show at <console>"...)
+//   colonne "Succeeded Jobs" : les numéros des jobs lancés par chaque requête (0,1 puis 2,3…) : c'est le lien avec l'onglet Jobs
 // cliquer sur la requête "show" du groupBy : le graphe du plan, avec le nombre de lignes à chaque étape
 //   (120 000 lignes lues, puis une ligne par zone après l'agrégation)
 
