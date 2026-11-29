@@ -26,6 +26,8 @@ pip install -r requirements.txt
 python scripts/check_env.py                              # Java 17+, PySpark 4, Jupyter, Git, SparkSession
 ```
 
+> **Installation automatique :** trois méthodes au choix dans [installations/](installations/) – script PowerShell (Windows), script bash (Linux, WSL2), Docker Desktop.
+>
 > **Première installation ?** Suivez le guide pas à pas [docs/guide-installation-pas-a-pas.docx](docs/guide-installation-pas-a-pas.docx)
 > (Windows, WSL2, macOS, Linux : de Java jusqu'au TP 1, avec ce que l'écran doit afficher et un tableau de dépannage).
 >
