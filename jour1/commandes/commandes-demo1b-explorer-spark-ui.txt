@@ -4,7 +4,10 @@
 # la bonne adresse est toujours celle affichee par  sc.uiWebUrl
 
 # ===== Dans le terminal, a la racine du depot =====
-spark-shell
+# Ouvrir spark-shell en FORCANT Spark 4 (ne tapez jamais spark-shell seul dans un terminal ordinaire) :
+C:\formation\formation-spark-ml\spark4.ps1          # Windows, dans PowerShell
+bash ~/formation/formation-spark-ml/spark4.sh           # Linux, WSL2, macOS
+# doit afficher : version 4.x, Scala version 2.13, puis l'invite  scala>
 
 // ===== 1. Onglet Jobs : un calcul = un ou plusieurs jobs =====
 sc.uiWebUrl                          // doit afficher : Some(http://localhost:4040)  -> ouvrir cette adresse
@@ -23,6 +26,11 @@ spark.range(1000000L).count()        // doit afficher : 1000000
 // Dans la page du stage :
 //   - "Summary Metrics" : duree mini / mediane / maxi des taches (des ecarts enormes = donnees mal reparties)
 //   - tableau "Tasks" tout en bas : une ligne par tache, avec sa duree et le nombre de lignes lues
+
+// 0. D'ou viennent les donnees ? Du git clone : le dossier data/ est a la racine du depot (rien a telecharger).
+//    data/trips.csv (120 000 courses), data/trips.parquet (les memes, en Parquet), data/taxi_zone_lookup.csv (noms des zones)
+new java.io.File("data/trips.csv").exists     // doit afficher : true
+// false ? spark-shell n'a pas ete ouvert depuis le depot : taper :quit, puis relancer avec spark4 (ci-dessus)
 
 // ===== 3. Charger le fil rouge : la lecture cree deja des jobs =====
 val df = spark.read.option("header", "true").option("inferSchema", "true").csv("data/trips.csv")
