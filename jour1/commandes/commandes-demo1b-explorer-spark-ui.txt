@@ -1,0 +1,72 @@
+# Demonstration 1 (suite) - Explorer la Spark UI : http://localhost:4040
+# Les lignes qui commencent par # ou // sont des commentaires : inutile de les taper.
+# La Spark UI n'existe que tant que spark-shell est ouvert. Port 4040 deja pris ? Elle passe sur 4041 :
+# la bonne adresse est toujours celle affichee par  sc.uiWebUrl
+
+# ===== Dans le terminal, a la racine du depot =====
+spark-shell
+
+// ===== 1. Onglet Jobs : un calcul = un ou plusieurs jobs =====
+sc.uiWebUrl                          // doit afficher : Some(http://localhost:4040)  -> ouvrir cette adresse
+spark.range(1000000L).count()        // doit afficher : 1000000
+// Dans le navigateur, onglet Jobs (rafraichir la page, touche F5) :
+//   - "Completed Jobs" : les jobs de votre count(), description "count at <console>"
+//     (Spark 4 l'execute en deux temps : en general 2 jobs pour ce seul count)
+//   - colonne "Tasks" du premier job : autant de taches que de coeurs sur votre machine (local[*])
+//   - colonne "Duration" : le temps de chaque job
+//   - "Event Timeline" (lien a deplier en haut) : la frise des jobs dans le temps
+
+// ===== 2. Le detail d'un job : stages et DAG =====
+// Cliquer sur la description d'un job, puis :
+//   - "DAG Visualization" (a deplier) : les boites sont les stages, les points sont les etapes du calcul
+//   - tableau "Completed Stages" : cliquer sur un stage
+// Dans la page du stage :
+//   - "Summary Metrics" : duree mini / mediane / maxi des taches (des ecarts enormes = donnees mal reparties)
+//   - tableau "Tasks" tout en bas : une ligne par tache, avec sa duree et le nombre de lignes lues
+
+// ===== 3. Charger le fil rouge : la lecture cree deja des jobs =====
+val df = spark.read.option("header", "true").option("inferSchema", "true").csv("data/trips.csv")
+// onglet Jobs : 2 nouveaux jobs "csv at <console>" SANS aucune action de votre part :
+//   Spark lit l'en-tete (1 tache), puis relit tout le fichier pour deviner les types (inferSchema)
+df.count()                           // doit afficher : 120000
+df.rdd.getNumPartitions              // doit afficher : 3 (selon la machine) = nombre de taches de la lecture
+
+// ===== 4. Onglet Stages : reperer un shuffle =====
+df.groupBy("PULocationID").count().orderBy(desc("count")).show(3)
+// doit afficher : 161 -> 3509, 237 -> 3277, 132 -> 3071
+// onglet Stages : chercher les colonnes "Shuffle Write" et "Shuffle Read"
+//   un stage ECRIT environ 32 Ko (Shuffle Write), le suivant les RELIT (Shuffle Read) :
+//   c'est le groupBy qui regroupe les lignes d'une meme zone sur la meme partition
+
+// ===== 5. Onglet Storage : ce qui est garde en memoire =====
+// onglet Storage : vide pour l'instant
+df.cache()
+df.count()                           // la premiere action apres cache() remplit le cache
+// onglet Storage (rafraichir) : 1 ligne "FileScan csv ...", 3 partitions en cache, taille en memoire
+df.count()                           // cette fois, beaucoup plus rapide : comparer les "Duration" dans l'onglet Jobs
+df.unpersist()                       // liberer la memoire ; onglet Storage : de nouveau vide
+
+// ===== 6. Onglet Executors : qui travaille ? =====
+// onglet Executors : une seule ligne, "driver" (en local, le driver fait aussi le travail)
+//   - "Cores" : le nombre de coeurs de votre machine
+//   - "Storage Memory" : la memoire disponible pour le cache
+// Sur un cluster (TP 3), vous verrez ici une ligne par executor.
+
+// ===== 7. Onglet Environment : la configuration =====
+// onglet Environment, section "Spark Properties" :
+//   spark.master = local[*]      spark.app.name = Spark shell
+// section "Runtime Information" : Java Version 17.x (ou 21.x), Scala Version 2.13.x
+
+// ===== 8. Onglet SQL / DataFrame : les requetes et leur plan =====
+// onglet SQL / DataFrame : une ligne par requete ("count at <console>", "show at <console>"...)
+// cliquer sur la requete "show" du groupBy : le graphe du plan, avec le nombre de lignes a chaque etape
+//   (120 000 lignes lues, puis une ligne par zone apres l'agregation)
+
+// ===== A retenir =====
+//   Jobs      : combien de calculs, combien de temps
+//   Stages    : ou sont les shuffles (c'est la que se joue la performance)
+//   Storage   : ce qui est en cache
+//   Executors : qui travaille, avec combien de coeurs et de memoire
+//   SQL       : le plan choisi par Spark pour vos requetes
+
+:quit
