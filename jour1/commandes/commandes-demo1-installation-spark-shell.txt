@@ -1,0 +1,34 @@
+# Demonstration 1 - Installer Spark 4 et le tester dans spark-shell (slide "Installer Spark 4")
+# Les lignes qui commencent par # (terminal) ou // (spark-shell) sont des commentaires : inutile de les taper.
+# Installation complete, pas a pas : dossier installations/
+
+# ===== Dans le terminal, a la racine du depot =====
+
+# 1. Verifier Java 17 (ou 21)
+java -version                        # doit afficher : version "17.x" ou "21.x"
+
+# 2. Installer Spark 4 (le paquet pyspark livre spark-shell)
+pip install -r requirements.txt      # fin : Successfully installed ... pyspark-4.x
+python scripts/check_env.py          # toutes les lignes en ✔, fin : Tout est pret pour la formation !
+
+# 3. Le REPL Scala de Spark : spark et sc sont deja crees
+spark-shell --master "local[*]"      # doit afficher : version 4.x, Scala version 2.13, puis l'invite  scala>
+
+// ===== Dans spark-shell =====
+spark.version                        // doit afficher : 4.x  (par exemple 4.3.0)
+spark.range(1000000L).count()        // doit afficher : 1000000
+sc.master                            // doit afficher : local[*]   (tous les coeurs de la machine)
+sc.uiWebUrl                          // doit afficher : Some(http://localhost:4040)
+
+// 4. Spark UI : ouvrir http://localhost:4040, onglet Jobs : le job du count(), ses stages, ses taches
+
+// Coller un bloc de plusieurs lignes :   :paste   puis coller, puis Ctrl+D
+// Executer tout un fichier :
+:load jour1/commandes/demo1_installation.scala
+// doit afficher : Spark 4.x, Scala 2.13.x, master local[*], puis count = 1000000
+
+// Pour memoire - dans une application compilee (spark-submit), on cree la session soi-meme :
+//   val spark = SparkSession.builder().appName("tp").master("local[*]").getOrCreate()
+// Dans spark-shell, NE PAS le taper : spark existe deja.
+
+:quit

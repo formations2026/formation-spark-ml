@@ -1,0 +1,24 @@
+# Demonstration 2 - Transformations, actions et evaluation paresseuse (slide "Transformations, actions")
+# Les lignes qui commencent par # (terminal) ou // (spark-shell) sont des commentaires : inutile de les taper.
+
+# ===== Dans le terminal, a la racine du depot =====
+spark-shell
+
+// ===== Dans spark-shell =====
+// Les 4 premieres lignes sont des TRANSFORMATIONS : elles repondent tout de suite, rien n'est calcule.
+val lignes  = sc.textFile("data/trips.csv")
+val donnees = lignes.filter(l => !l.startsWith("VendorID"))
+val champs  = donnees.map(_.split(","))
+val longs   = champs.filter(c => c(4).toDouble > 10)
+// a ce stade : Spark UI (http://localhost:4040), onglet Jobs : AUCUN job
+
+// L'ACTION declenche le calcul
+longs.count()
+// doit afficher : 8871   (trajets de plus de 10 miles)
+// Spark UI, onglet Jobs : 1 job, 1 seul stage (filter et map sont "narrow" : pas de shuffle)
+
+// La "recette" (lignee) que Spark rejouerait si une partition etait perdue
+println(longs.toDebugString)
+// doit afficher la chaine des RDD : MapPartitionsRDD ... data/trips.csv HadoopRDD
+
+:quit

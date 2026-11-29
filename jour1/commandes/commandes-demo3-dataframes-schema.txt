@@ -1,0 +1,33 @@
+# Demonstration 3 - DataFrames : structure, schema et partitionnement (slide "DataFrames")
+# Les lignes qui commencent par # (terminal) ou // (spark-shell) sont des commentaires : inutile de les taper.
+
+# ===== Dans le terminal, a la racine du depot =====
+spark-shell
+
+// ===== Dans spark-shell =====
+import org.apache.spark.sql.functions._
+import org.apache.spark.sql.types._
+
+val schema = StructType(Seq(StructField("PULocationID", IntegerType), StructField("tpep_pickup_datetime", TimestampNTZType), StructField("total_amount", DoubleType)))
+val df = spark.read.schema(schema).parquet("data/trips.parquet").withColumn("jour", to_date(col("tpep_pickup_datetime")))
+
+df.printSchema()
+// doit afficher 4 colonnes : PULocationID: integer, tpep_pickup_datetime: timestamp_ntz, total_amount: double, jour: date
+
+df.show(3)
+// doit afficher 3 lignes avec les 4 colonnes
+
+df.rdd.getNumPartitions
+// doit afficher un petit nombre (1 a quelques partitions, selon la machine)
+
+df.write.mode("overwrite").partitionBy("jour").parquet("out/trips")
+new java.io.File("out/trips").list().count(_.startsWith("jour="))
+// doit afficher : 31   (un dossier jour=2024-01-xx par jour ; regarder le dossier out/trips)
+
+// La meme requete en SQL et en DataFrame : meme plan physique
+df.createOrReplaceTempView("t")
+spark.sql("SELECT PULocationID, SUM(total_amount) AS ca FROM t GROUP BY PULocationID").explain()
+df.groupBy("PULocationID").agg(sum("total_amount").as("ca")).explain()
+// les deux plans affiches sont identiques : HashAggregate ... Exchange hashpartitioning ... FileScan parquet
+
+:quit

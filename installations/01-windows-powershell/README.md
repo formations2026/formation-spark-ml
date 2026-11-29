@@ -69,6 +69,7 @@ spark-shell
 | `winget n'existe pas sur ce poste` | Installez Java, Python et Git à la main (guide `docs/guide-installation-pas-a-pas.docx`), puis relancez. |
 | `pip install a echoue` | Proxy ou pare-feu : essayez un autre réseau, ou prévenez le formateur. |
 | « l'exécution de scripts est désactivée » | Tapez d'abord `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`. |
+| À la fermeture (`:quit`) : `ERROR ShutdownHookManager … Failed to delete` | Message connu de Spark sous Windows (un dossier temporaire reste verrouillé). Sans conséquence : ignorez-le. |
 | Une ligne ✘ à la vérification | Envoyez le contenu de la fenêtre au formateur. |
 
 Le TP 3 (cluster) lance un script `bash` : ce jour-là, utilisez la méthode 2 (WSL2) ou la méthode 3 (Docker).
