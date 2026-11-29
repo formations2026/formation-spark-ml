@@ -1,10 +1,13 @@
+# Les lignes qui commencent par # sont des commentaires : inutile de les taper.
+
 winget install Python.Python.3.13
 winget install EclipseAdoptium.Temurin.17.JDK
 winget install Git.Git
+# Fermer PowerShell, puis en ouvrir un nouveau avant de continuer.
 
-py --version
-java -version
-git --version
+py --version                 # doit afficher : Python 3.13.x  (3.10 a 3.13 acceptes)
+java -version                # doit afficher : version "17.x" ou "21.x"
+git --version                # doit afficher : git version 2.x
 
 mkdir C:\formation
 cd C:\formation
@@ -12,15 +15,21 @@ git clone -b participants https://github.com/formations2026/formation-spark-ml.g
 cd formation-spark-ml
 
 py -3.13 -m venv .venv
-Set-ExecutionPolicy RemoteSigned -Scope CurrentUser
-.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-pip show pyspark
+Set-ExecutionPolicy RemoteSigned -Scope CurrentUser      # repondre O ; a faire une seule fois
+.venv\Scripts\Activate.ps1                               # la ligne doit commencer par (.venv)
+pip install -r requirements.txt                          # 5 a 10 minutes ; fin : Successfully installed ... pyspark-4.x
+pip show pyspark                                         # doit afficher : Version: 4.x
 
+# Les 3 lignes suivantes sont a retaper dans chaque nouveau PowerShell (apres Activate.ps1)
 $env:SPARK_HOME = python -c "import pyspark, os; print(os.path.dirname(pyspark.__file__))"
 $env:SPARK_LOCAL_HOSTNAME = "localhost"
-chcp 65001
+chcp 65001                                               # doit afficher : Active code page: 65001
 
-spark-shell --version
-python scripts/check_env.py
-spark-shell
+spark-shell --version        # doit afficher : version 4.x  et  Scala version 2.13
+python scripts/check_env.py  # toutes les lignes en ✔, fin : Tout est pret pour la formation !
+spark-shell                  # doit afficher l'invite  scala>   ; Spark UI : http://localhost:4040
+
+# Dans spark-shell :
+spark.version                        // doit afficher : 4.x
+spark.range(1000000L).count()        // doit afficher : 1000000
+:quit
