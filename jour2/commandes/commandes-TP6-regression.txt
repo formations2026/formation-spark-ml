@@ -1,0 +1,85 @@
+# TP 6 - Prédire le montant d'une course (30 min) - toutes les commandes, avec les réponses
+# Énoncé : jour2/TP6_regression.scala
+# Les lignes qui commencent par # (terminal) ou // (spark-shell) sont des commentaires : inutile de les taper.
+
+# ===== Dans le terminal =====
+# OÙ SE PLACER ? Dans le dossier créé par le git clone : c'est « la racine du dépôt ».
+#   Windows : cd C:\formation\formation-spark-ml          Linux, WSL2, macOS : cd ~/formation/formation-spark-ml
+# Récupérer les fichiers du jour (corrigés de la veille, commandes) :
+git pull
+# Ouvrir spark-shell en FORÇANT Spark 4 (ne tapez jamais spark-shell seul dans un terminal ordinaire) :
+C:\formation\formation-spark-ml\spark4.ps1          # Windows, dans PowerShell
+bash ~/formation/formation-spark-ml/spark4.sh           # Linux, WSL2, macOS
+# doit afficher : version 4.x, Scala version 2.13, puis l'invite  scala>
+
+// ===== Dans spark-shell (après l'invite scala> : du Scala uniquement) =====
+// 0. D'où viennent les données ? Du git clone : le dossier data/ est à la racine du dépôt (rien à télécharger).
+new java.io.File("data/trips.parquet").exists     // doit afficher : true
+// false ? spark-shell n'a pas été ouvert depuis le dépôt : taper :quit, puis relancer avec spark4 (ci-dessus)
+
+import org.apache.spark.sql.functions._
+import org.apache.spark.ml.{Pipeline, PipelineModel, PipelineStage}
+import org.apache.spark.ml.feature.{StringIndexer, OneHotEncoder, VectorAssembler}
+import org.apache.spark.ml.regression.{LinearRegression, DecisionTreeRegressor, GBTRegressor}
+import org.apache.spark.ml.evaluation.RegressionEvaluator
+
+// 1. Les données : l'heure, l'arrondissement de départ, et seulement les courses de distance > 0
+val zones = spark.read.option("header", "true").option("inferSchema", "true").csv("data/taxi_zone_lookup.csv")
+val df = spark.read.parquet("data/trips.parquet").filter("trip_distance > 0").withColumn("heure", hour(col("tpep_pickup_datetime"))).join(zones.select(col("LocationID").as("PULocationID"), col("Borough")), "PULocationID").select("trip_distance", "heure", "passenger_count", "Borough", "fare_amount", "RatecodeID", "total_amount")
+// Explication : fare_amount (le tarif au compteur) est ce qu'on veut prédire : c'est le « label ». Les autres colonnes sont les « features ».
+
+// 2. Couper les données : 80 % pour apprendre (train), 20 % pour vérifier (test)
+val Array(train, test) = df.randomSplit(Array(0.8, 0.2), seed = 42)
+println(s"train = ${train.count()}  test = ${test.count()}")
+// doit afficher : train = 95462  test = 24074
+// Explication : le modèle ne voit jamais le test pendant l'apprentissage ; seed = 42 donne le même tirage à tout le monde.
+
+// 3. La préparation des données, en 3 étapes
+val preparation: Array[PipelineStage] = Array(new StringIndexer().setInputCol("Borough").setOutputCol("borough_idx").setHandleInvalid("keep"), new OneHotEncoder().setInputCols(Array("borough_idx")).setOutputCols(Array("borough_vec")), new VectorAssembler().setInputCols(Array("trip_distance", "heure", "passenger_count", "borough_vec")).setOutputCol("features"))
+// Explication : StringIndexer transforme « Manhattan », « Queens »… en numéros ; OneHotEncoder en fait des colonnes 0 / 1 ;
+//   VectorAssembler rassemble toutes les features dans une seule colonne « features », le format attendu par les modèles.
+//   setHandleInvalid("keep") évite une erreur si le test contient un arrondissement absent du train.
+
+// 4. Deux mesures de qualité, et une fonction qui entraîne un modèle puis l'évalue sur le test
+val rmse = new RegressionEvaluator().setLabelCol("fare_amount").setMetricName("rmse")
+val r2 = new RegressionEvaluator().setLabelCol("fare_amount").setMetricName("r2")
+def evaluer(nom: String, modele: PipelineStage, prep: Array[PipelineStage] = preparation): PipelineModel = { val m = new Pipeline().setStages(prep :+ modele).fit(train); val pred = m.transform(test); println(f"$nom%-24s RMSE = ${rmse.evaluate(pred)}%5.2f $$   R² = ${r2.evaluate(pred)}%.3f"); m }
+// Explication : fit(train) apprend ; transform(test) prédit ; RMSE = l'erreur typique en dollars ; R² = la part expliquée (1 = parfait).
+
+// 5. Deux modèles à comparer
+val lin = evaluer("Régression linéaire", new LinearRegression().setLabelCol("fare_amount"))
+// doit afficher : Régression linéaire      RMSE =  5.34 $   R² = 0.914
+val arbre = evaluer("Arbre (maxDepth=6)", new DecisionTreeRegressor().setLabelCol("fare_amount").setMaxDepth(6))
+// doit afficher : Arbre (maxDepth=6)       RMSE =  4.67 $   R² = 0.935
+// Explication : l'arbre gagne (4,67 $ contre 5,34 $) : il capture le palier à 70 $ du forfait JFK, qu'une droite ne peut pas représenter.
+// Le message « netlib-blas … LoadLibrary failed » qui peut apparaître est sans conséquence : Spark utilise alors son calcul en Java.
+
+// 6. Sauvegarder le meilleur pipeline, puis le recharger
+arbre.write.overwrite().save("out/modele_montant")
+val recharge = PipelineModel.load("out/modele_montant")
+println("Rechargé : " + recharge.stages.last.getClass.getSimpleName)
+// doit afficher : Rechargé : DecisionTreeRegressionModel
+// Explication : tout le pipeline est sauvegardé (préparation + modèle) dans le dossier out/modele_montant du dépôt.
+
+// Bonus 1 - un modèle plus puissant, puis un arbre qui ne voit que la distance
+evaluer("GBT (20 itérations)", new GBTRegressor().setLabelCol("fare_amount").setMaxIter(20))
+// doit afficher : GBT (20 itérations)      RMSE =  4.64 $   R² = 0.935
+val prepDistance: Array[PipelineStage] = Array(new VectorAssembler().setInputCols(Array("trip_distance")).setOutputCol("features"))
+evaluer("Arbre, distance seule", new DecisionTreeRegressor().setLabelCol("fare_amount").setMaxDepth(6), prepDistance)
+// doit afficher : Arbre, distance seule    RMSE =  4.78 $   R² = 0.931
+// Explication : presque le même résultat avec la distance seule : l'heure et les passagers n'apportent presque rien.
+
+// Bonus 2 - ajouter RatecodeID (1 = tarif normal, 2 = forfait JFK)
+val prepRate: Array[PipelineStage] = preparation.dropRight(1) :+ new VectorAssembler().setInputCols(Array("trip_distance", "heure", "passenger_count", "borough_vec", "RatecodeID")).setOutputCol("features")
+evaluer("Arbre + RatecodeID", new DecisionTreeRegressor().setLabelCol("fare_amount").setMaxDepth(6), prepRate)
+// doit afficher : Arbre + RatecodeID       RMSE =  2.46 $   R² = 0.982
+// Explication : l'erreur est divisée par deux. Une seule variable métier vaut mieux que tous les réglages du modèle.
+
+// Bonus 3 - « tricher » avec total_amount
+val prepTriche: Array[PipelineStage] = preparation.dropRight(1) :+ new VectorAssembler().setInputCols(Array("trip_distance", "heure", "passenger_count", "borough_vec", "total_amount")).setOutputCol("features")
+evaluer("Triche : + total_amount", new LinearRegression().setLabelCol("fare_amount"), prepTriche)
+// doit afficher : Triche : + total_amount  RMSE =  2.74 $   R² = 0.977
+// Explication : résultat spectaculaire et inutilisable : total_amount contient déjà le tarif, et n'est connu qu'APRÈS la course.
+//   C'est une « fuite de données » : on a donné la réponse au modèle.
+
+:quit

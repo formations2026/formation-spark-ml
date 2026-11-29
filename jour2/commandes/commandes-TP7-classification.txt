@@ -1,0 +1,90 @@
+# TP 7 - Ce client laissera-t-il un pourboire ? (50 min) - toutes les commandes, avec les réponses
+# Énoncé : jour2/TP7_classification.scala
+# Les lignes qui commencent par # (terminal) ou // (spark-shell) sont des commentaires : inutile de les taper.
+
+# ===== Dans le terminal =====
+# OÙ SE PLACER ? Dans le dossier créé par le git clone : c'est « la racine du dépôt ».
+#   Windows : cd C:\formation\formation-spark-ml          Linux, WSL2, macOS : cd ~/formation/formation-spark-ml
+# Récupérer les fichiers du jour (corrigés de la veille, commandes) :
+git pull
+# Ouvrir spark-shell en FORÇANT Spark 4 (ne tapez jamais spark-shell seul dans un terminal ordinaire) :
+C:\formation\formation-spark-ml\spark4.ps1          # Windows, dans PowerShell
+bash ~/formation/formation-spark-ml/spark4.sh           # Linux, WSL2, macOS
+# doit afficher : version 4.x, Scala version 2.13, puis l'invite  scala>
+
+// ===== Dans spark-shell (après l'invite scala> : du Scala uniquement) =====
+// 0. D'où viennent les données ? Du git clone : le dossier data/ est à la racine du dépôt (rien à télécharger).
+new java.io.File("data/trips.parquet").exists     // doit afficher : true
+// false ? spark-shell n'a pas été ouvert depuis le dépôt : taper :quit, puis relancer avec spark4 (ci-dessus)
+
+:load scripts/Viz.scala
+import org.apache.spark.sql.functions._
+import org.apache.spark.ml.Pipeline
+import org.apache.spark.ml.feature.{VectorAssembler, StandardScaler}
+import org.apache.spark.ml.classification.{RandomForestClassifier, LinearSVC}
+import org.apache.spark.ml.evaluation.BinaryClassificationEvaluator
+import org.apache.spark.ml.functions.vector_to_array
+
+// 1. Les données : paiements par carte seulement, et la réponse à prédire (label) : pourboire oui = 1, non = 0
+val zones = spark.read.option("header", "true").option("inferSchema", "true").csv("data/taxi_zone_lookup.csv")
+val df = spark.read.parquet("data/trips.parquet").filter("trip_distance > 0 AND payment_type = 1").withColumn("heure", hour(col("tpep_pickup_datetime"))).join(zones.select(col("LocationID").as("PULocationID"), col("Borough")), "PULocationID").withColumn("label", (col("tip_amount") > 0).cast("double")).withColumn("manhattan", (col("Borough") === "Manhattan").cast("double")).withColumn("nuit", (col("heure") >= 20 || col("heure") < 5).cast("double"))
+// Explication : payment_type = 1 = carte bancaire (en espèces, le pourboire n'est pas enregistré) ;
+//   manhattan et nuit sont deux features fabriquées à la main : 1.0 si vrai, 0.0 sinon.
+println(f"Taux de pourboire : ${df.agg(avg("label")).first().getDouble(0) * 100}%.1f %%")
+// doit afficher : Taux de pourboire : 52.4 %
+// Explication : à peu près une course sur deux : les deux classes sont équilibrées, l'AUC sera une mesure fiable.
+val Array(train, test) = df.randomSplit(Array(0.8, 0.2), seed = 7)
+
+// 2. Deux pipelines : les mêmes features, deux modèles (une forêt d'arbres, puis un SVM linéaire)
+val assembleur = new VectorAssembler().setInputCols(Array("trip_distance", "heure", "passenger_count", "manhattan", "nuit")).setOutputCol("features_brutes")
+val scaler = new StandardScaler().setInputCol("features_brutes").setOutputCol("features")
+val rf = new Pipeline().setStages(Array(assembleur, scaler, new RandomForestClassifier().setNumTrees(50).setMaxDepth(6).setSeed(1))).fit(train)
+val svm = new Pipeline().setStages(Array(assembleur, scaler, new LinearSVC().setMaxIter(50))).fit(train)
+// Explication : StandardScaler met toutes les features à la même échelle (indispensable pour le SVM).
+// Le message « ERROR OWLQN: Failure! Resetting history » pendant LinearSVC est interne à l'optimiseur, sans conséquence.
+
+// 3. L'AUC des deux modèles (0,5 = au hasard, 1 = parfait)
+val auc = new BinaryClassificationEvaluator().setMetricName("areaUnderROC")
+val pred = rf.transform(test)
+println(f"AUC Random Forest : ${auc.evaluate(pred)}%.3f   AUC LinearSVC : ${auc.evaluate(svm.transform(test))}%.3f")
+// doit afficher : AUC Random Forest : 0.696   AUC LinearSVC : 0.699
+// Explication : 0,70 = le modèle fait nettement mieux que le hasard, sans être excellent : le pourboire reste un comportement humain.
+
+// 4. La matrice de confusion (Random Forest, seuil 0,5), puis la précision et le rappel
+pred.groupBy("label").pivot("prediction").count().orderBy("label").show()
+// doit afficher :   label 0.0 -> 6060 prédits 0, 2481 prédits 1       label 1.0 -> 4188 prédits 0, 5234 prédits 1
+// Lecture : sur les 9422 vrais pourboires du test, le modèle en trouve 5234 et en rate 4188.
+val vp = pred.filter("label = 1 AND prediction = 1").count().toDouble
+val fp = pred.filter("label = 0 AND prediction = 1").count()
+val fn = pred.filter("label = 1 AND prediction = 0").count()
+println(f"Précision = ${vp / (vp + fp)}%.3f   Rappel = ${vp / (vp + fn)}%.3f")
+// doit afficher : Précision = 0.678   Rappel = 0.556
+// Explication : précision = quand le modèle annonce un pourboire, il a raison 68 fois sur 100 ; rappel = il repère 56 % des vrais pourboires.
+
+// 5. La courbe ROC : pour 50 seuils, le taux de vrais positifs et le taux de faux positifs
+val scores = pred.select(col("label"), vector_to_array(col("probability"))(1).as("p"))
+val seuils = scores.stat.approxQuantile("p", (0 to 50).map(_ / 50.0).toArray, 0.001) :+ 1.01
+val positifs = scores.filter("label = 1").count().toDouble
+val negatifs = scores.filter("label = 0").count().toDouble
+val roc = seuils.map { s => (scores.filter(col("p") >= s && col("label") === 0).count() / negatifs, scores.filter(col("p") >= s && col("label") === 1).count() / positifs) }
+val rocDf = spark.createDataFrame(roc.toSeq).toDF("fpr", "tpr")
+Viz.scatter(rocDf, "fpr", "tpr", f"Courbe ROC – pourboire (AUC = ${auc.evaluate(pred)}%.2f)", "out/tp7/roc.html", mode = "lines+markers")
+// doit afficher : Graphique écrit : …\out\tp7\roc.html     (à ouvrir dans le navigateur : dossier out\tp7 du dépôt)
+// Explication : vector_to_array(probability)(1) = la probabilité de la classe 1 (pourboire). Cette étape lance une centaine de petits calculs : 1 à 2 minutes.
+
+// 6. Sauvegarder le Random Forest (le TP 11 de demain le rechargera)
+rf.write.overwrite().save("out/modele_pourboire")
+// Explication : on garde le Random Forest même si le SVM a une AUC un peu meilleure : demain il faudra une PROBABILITÉ, que LinearSVC ne fournit pas.
+
+// Bonus - chercher les meilleurs réglages par validation croisée (12 entraînements : plusieurs minutes)
+import org.apache.spark.ml.tuning.{CrossValidator, ParamGridBuilder}
+val rfc = new RandomForestClassifier().setSeed(1)
+val grille = new ParamGridBuilder().addGrid(rfc.numTrees, Array(20, 50)).addGrid(rfc.maxDepth, Array(5, 8)).build()
+val cv = new CrossValidator().setEstimator(new Pipeline().setStages(Array(assembleur, scaler, rfc))).setEstimatorParamMaps(grille).setEvaluator(auc).setNumFolds(3).setParallelism(2)
+val meilleur = cv.fit(train)
+val best = meilleur.bestModel.asInstanceOf[org.apache.spark.ml.PipelineModel].stages.last.asInstanceOf[org.apache.spark.ml.classification.RandomForestClassificationModel]
+println(f"Meilleur : numTrees=${best.getNumTrees}, maxDepth=${best.getMaxDepth} — AUC test = ${auc.evaluate(meilleur.transform(test))}%.3f")
+// doit afficher : Meilleur : numTrees=50, maxDepth=8 — AUC test = 0.699
+// Explication : 2 valeurs × 2 valeurs = 4 combinaisons, testées chacune sur 3 découpages du train. Gain : 0,696 → 0,699, presque rien.
+
+:quit

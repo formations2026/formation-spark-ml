@@ -1,0 +1,67 @@
+# TP 5 - Explorer avant de prédire (35 min) - toutes les commandes, avec les réponses
+# Énoncé : jour2/TP5_explorer.scala
+# Les lignes qui commencent par # (terminal) ou // (spark-shell) sont des commentaires : inutile de les taper.
+
+# ===== Dans le terminal =====
+# OÙ SE PLACER ? Dans le dossier créé par le git clone : c'est « la racine du dépôt ».
+#   Windows : cd C:\formation\formation-spark-ml          Linux, WSL2, macOS : cd ~/formation/formation-spark-ml
+# Récupérer les fichiers du jour (corrigés de la veille, commandes) :
+git pull
+# Ouvrir spark-shell en FORÇANT Spark 4 (ne tapez jamais spark-shell seul dans un terminal ordinaire) :
+C:\formation\formation-spark-ml\spark4.ps1          # Windows, dans PowerShell
+bash ~/formation/formation-spark-ml/spark4.sh           # Linux, WSL2, macOS
+# doit afficher : version 4.x, Scala version 2.13, puis l'invite  scala>
+
+// ===== Dans spark-shell (après l'invite scala> : du Scala uniquement) =====
+// 0. D'où viennent les données ? Du git clone : le dossier data/ est à la racine du dépôt (rien à télécharger).
+new java.io.File("data/trips.parquet").exists     // doit afficher : true
+// false ? spark-shell n'a pas été ouvert depuis le dépôt : taper :quit, puis relancer avec spark4 (ci-dessus)
+
+// 1. Charger l'outil de graphiques du dépôt (Spark ne dessine pas : il prépare les chiffres, le navigateur dessine)
+:load scripts/Viz.scala
+// doit afficher : object Viz
+import org.apache.spark.sql.functions._
+
+// 2. Les données du fil rouge, enrichies de l'heure, du jour de la semaine et de l'arrondissement de départ
+val zones = spark.read.option("header", "true").option("inferSchema", "true").csv("data/taxi_zone_lookup.csv")
+val trips = spark.read.parquet("data/trips.parquet").withColumn("heure", hour(col("tpep_pickup_datetime"))).withColumn("jour_semaine", dayofweek(col("tpep_pickup_datetime"))).join(zones.select(col("LocationID").as("PULocationID"), col("Borough")), "PULocationID")
+// Explication : hour() extrait l'heure (0 à 23) ; dayofweek() donne 1 = dimanche … 7 = samedi ; le join ajoute le nom de l'arrondissement.
+trips.cache()
+println(s"Courses : ${trips.count()}")
+// doit afficher : Courses : 120000
+// Explication : cache() garde les données en mémoire, car on va les relire 4 fois (un graphique = un calcul).
+
+// 3. Graphique 1 - la distribution des montants : Spark compte par tranche de 5 $
+val tranches = trips.withColumn("tranche", (floor(col("total_amount") / 5) * 5).cast("int")).groupBy("tranche").count().filter("tranche < 150").orderBy("tranche")
+Viz.bar(tranches, "tranche", "count", "Distribution des montants ($, par tranche de 5)", "out/tp5/1_histogramme.html")
+// doit afficher : Graphique écrit : …\out\tp5\1_histogramme.html
+// Explication : 120 000 lignes deviennent une trentaine de barres. C'est ce petit résultat qu'on envoie au navigateur.
+
+// 4. Graphique 2 - le tarif selon la distance : nuage de points sur un ÉCHANTILLON de 3 %
+val ech = trips.sample(0.03, seed = 1).select("trip_distance", "fare_amount")
+Viz.scatter(ech, "trip_distance", "fare_amount", "Tarif selon la distance (échantillon 3 %)", "out/tp5/2_nuage.html", layout = ", xaxis:{range:[0,30], title:\"Distance (miles)\"}, yaxis:{range:[0,120], title:\"Tarif ($)\"}")
+// doit afficher : Graphique écrit : …\out\tp5\2_nuage.html
+// Explication : on ne dessine jamais 120 000 points (encore moins 3 milliards) : sample(0.03) en garde environ 3 600.
+
+// 5. Graphique 3 - les courses par jour de la semaine et par heure : carte de chaleur
+val jh = trips.groupBy("jour_semaine", "heure").count()
+Viz.heatmap(jh, "heure", "jour_semaine", "count", "Courses par jour et par heure", "out/tp5/3_heatmap.html", etiquettesY = Seq("Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"))
+// doit afficher : Graphique écrit : …\out\tp5\3_heatmap.html      (7 jours × 24 heures = 168 cases)
+
+// 6. Graphique 4 - le montant moyen par arrondissement de départ
+val parBorough = trips.groupBy("Borough").agg(round(avg("total_amount"), 2).as("montant_moyen"), count("*").as("courses")).orderBy(desc("montant_moyen"))
+parBorough.show()
+// doit afficher un tableau de 6 lignes, la première : Queens | 49.37 | 12347   puis Manhattan | 25.12 | 95006
+Viz.bar(parBorough, "Borough", "montant_moyen", "Montant moyen par arrondissement de départ", "out/tp5/4_borough.html")
+// doit afficher : Graphique écrit : …\out\tp5\4_borough.html
+
+// 7. Ouvrir les 4 graphiques : dans l'Explorateur de fichiers, dossier out\tp5 du dépôt, double-cliquer sur chaque .html
+//    (ils s'ouvrent dans le navigateur, sans connexion internet ; on peut zoomer et survoler les points)
+
+// 8. Les 3 observations à noter (réponse)
+//    a) Le tarif est presque proportionnel à la distance… sauf un palier horizontal à 70 $ : le forfait JFK.
+//       Une droite ratera ce palier ; un arbre de décision le capturera.
+//    b) Deux pics de trafic, à 8 h et à 18 h : l'heure sera une variable utile.
+//    c) Le Queens (aéroports) a le montant moyen le plus élevé, Manhattan le plus de courses : l'arrondissement sera utile.
+
+:quit

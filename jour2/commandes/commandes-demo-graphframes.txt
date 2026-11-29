@@ -1,0 +1,42 @@
+# Démonstration - GraphFrames : les zones comme un graphe (slide « GraphFrames : les liens entre zones »)
+# Les lignes qui commencent par # (terminal) ou // (spark-shell) sont des commentaires : inutile de les taper.
+# GraphFrames n'est PAS livré avec Spark : c'est un paquet à ajouter au lancement. Il faut un accès internet (Maven Central).
+
+# ===== Dans le terminal =====
+# OÙ SE PLACER ? Dans le dossier créé par le git clone :
+#   Windows : cd C:\formation\formation-spark-ml          Linux, WSL2, macOS : cd ~/formation/formation-spark-ml
+# Ouvrir spark-shell en Spark 4 AVEC le paquet GraphFrames (l'option --packages est transmise par le lanceur) :
+C:\formation\formation-spark-ml\spark4.ps1 --packages io.graphframes:graphframes-spark4_2.13:0.10.0          # Windows, dans PowerShell
+bash ~/formation/formation-spark-ml/spark4.sh --packages io.graphframes:graphframes-spark4_2.13:0.10.0           # Linux, WSL2, macOS
+# doit afficher, au premier lancement : « found io.graphframes#graphframes-spark4_2.13;0.10.0 in central », puis l'invite  scala>
+# Erreur « unresolved dependency » ? Pas d'accès à Maven Central (proxy) : faire la variante sans paquet, en bas de ce fichier.
+
+// ===== Dans spark-shell (après l'invite scala> : du Scala uniquement) =====
+import org.apache.spark.sql.functions._
+import org.graphframes.GraphFrame
+// erreur « object graphframes is not a member of package org » ? spark-shell a été ouvert sans --packages : :quit et relancer.
+
+// 1. Les sommets (les zones) et les arêtes (les courses : zone de départ -> zone d'arrivée)
+val zones = spark.read.option("header", "true").option("inferSchema", "true").csv("data/taxi_zone_lookup.csv")
+val trips = spark.read.parquet("data/trips.parquet")
+val v = zones.withColumnRenamed("LocationID", "id")
+val e = trips.select(col("PULocationID").as("src"), col("DOLocationID").as("dst"))
+val g = GraphFrame(v, e)
+// Explication : GraphFrame attend une colonne « id » pour les sommets, et « src » / « dst » pour les arêtes. Ici : 265 zones, 120 000 courses.
+
+// 2. PageRank : les zones les plus « centrales » du réseau
+g.pageRank.resetProbability(0.15).maxIter(10).run().vertices.orderBy(desc("pagerank")).select("id", "Zone", "pagerank").show(5, false)
+// doit afficher : 161 Midtown Center 6.89, 237 Upper East Side South 6.26, 132 JFK Airport 5.71, 236 Upper East Side North 5.67, 162 Midtown East 5.38
+// Explication : PageRank (l'algorithme historique de Google) donne un score élevé aux zones vers lesquelles beaucoup de courses convergent,
+//   surtout quand elles viennent elles-mêmes de zones importantes. maxIter(10) = 10 passes sur le graphe.
+
+// 3. Les degrés entrants : combien de courses arrivent dans chaque zone
+g.inDegrees.join(v, "id").orderBy(desc("inDegree")).select("Zone", "inDegree").show(5, false)
+// doit afficher : Midtown Center 3600, Upper East Side South 3273, JFK Airport 2984, Upper East Side North 2944, Midtown East 2801
+// Explication : le même classement qu'avec PageRank ici ; sur un vrai réseau, les deux peuvent différer.
+
+// ===== Variante SANS le paquet (pas d'internet) : les degrés entrants avec un simple groupBy =====
+// val zones = spark.read.option("header", "true").option("inferSchema", "true").csv("data/taxi_zone_lookup.csv")
+// spark.read.parquet("data/trips.parquet").groupBy("DOLocationID").count().join(zones, col("DOLocationID") === zones("LocationID")).orderBy(desc("count")).select("Zone", "count").show(5, false)
+
+:quit

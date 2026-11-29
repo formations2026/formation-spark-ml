@@ -1,0 +1,68 @@
+# TP 8 - Les familles de courses : K-means (45 min) - toutes les commandes, avec les réponses
+# Énoncé : jour2/TP8_clustering.scala
+# Les lignes qui commencent par # (terminal) ou // (spark-shell) sont des commentaires : inutile de les taper.
+
+# ===== Dans le terminal =====
+# OÙ SE PLACER ? Dans le dossier créé par le git clone : c'est « la racine du dépôt ».
+#   Windows : cd C:\formation\formation-spark-ml          Linux, WSL2, macOS : cd ~/formation/formation-spark-ml
+# Récupérer les fichiers du jour (corrigés de la veille, commandes) :
+git pull
+# Ouvrir spark-shell en FORÇANT Spark 4 (ne tapez jamais spark-shell seul dans un terminal ordinaire) :
+C:\formation\formation-spark-ml\spark4.ps1          # Windows, dans PowerShell
+bash ~/formation/formation-spark-ml/spark4.sh           # Linux, WSL2, macOS
+# doit afficher : version 4.x, Scala version 2.13, puis l'invite  scala>
+
+// ===== Dans spark-shell (après l'invite scala> : du Scala uniquement) =====
+// 0. D'où viennent les données ? Du git clone : le dossier data/ est à la racine du dépôt (rien à télécharger).
+new java.io.File("data/trips.parquet").exists     // doit afficher : true
+// false ? spark-shell n'a pas été ouvert depuis le dépôt : taper :quit, puis relancer avec spark4 (ci-dessus)
+
+import org.apache.spark.sql.functions._
+import org.apache.spark.ml.Pipeline
+import org.apache.spark.ml.feature.{VectorAssembler, StandardScaler}
+import org.apache.spark.ml.clustering.{KMeans, KMeansModel}
+import org.apache.spark.ml.evaluation.ClusteringEvaluator
+
+// 1. Trois variables pour décrire une course : la distance, le montant, l'heure. Ici, pas de label : on ne connaît pas la réponse.
+val df = spark.read.parquet("data/trips.parquet").filter("trip_distance > 0").withColumn("heure", hour(col("tpep_pickup_datetime"))).select("PULocationID", "DOLocationID", "trip_distance", "total_amount", "heure")
+val assembleur = new VectorAssembler().setInputCols(Array("trip_distance", "total_amount", "heure")).setOutputCol("brut")
+val scaler = new StandardScaler().setInputCol("brut").setOutputCol("features").setWithMean(true).setWithStd(true)
+// Explication : StandardScaler ramène les 3 variables à la même échelle ; sinon les dollars (0 à 100) écrasent l'heure (0 à 23).
+
+// 2. Essayer k = 2 à 6 groupes ; la silhouette dit si les groupes sont bien séparés (1 = parfait, 0 = groupes mélangés)
+val silhouette = new ClusteringEvaluator().setFeaturesCol("features").setMetricName("silhouette")
+val resultats = (2 to 6).map { k => val m = new Pipeline().setStages(Array(assembleur, scaler, new KMeans().setK(k).setSeed(1))).fit(df); val s = silhouette.evaluate(m.transform(df)); println(f"k = $k : silhouette = $s%.3f"); k -> s }
+// doit afficher : k = 2 : 0.506   k = 3 : 0.658   k = 4 : 0.654   k = 5 : 0.595   k = 6 : 0.533
+val kChoisi = resultats.maxBy(_._2)._1
+// doit afficher : val kChoisi: Int = 3
+// Explication : la meilleure silhouette est pour k = 3. On retient 3 familles… si elles ont un sens métier (étape suivante).
+
+// 3. Décrire chaque famille par ses moyennes
+val model = new Pipeline().setStages(Array(assembleur, scaler, new KMeans().setK(kChoisi).setSeed(1))).fit(df)
+val familles = model.transform(df)
+familles.groupBy("prediction").agg(count("*").as("courses"), round(avg("trip_distance"), 1).as("distance"), round(avg("total_amount"), 1).as("montant"), round(avg("heure"), 1).as("heure")).orderBy("prediction").show()
+// doit afficher 3 lignes :
+//   famille 0 : 60214 courses, 2.2 miles, 21.2 $, vers 18 h
+//   famille 1 : 48204 courses, 2.2 miles, 21.3 $, vers 9 h
+//   famille 2 : 11118 courses, 14.1 miles, 86.6 $, vers 14 h
+// Explication : la colonne « prediction » est le numéro de la famille attribué par K-means à chaque course.
+
+// 4. Nommer les familles avec des mots métier (réponse)
+//   famille 0 = courses courtes de fin de journée ; famille 1 = courses courtes du matin ; famille 2 = longues courses (aéroports).
+
+// 5. Et sans StandardScaler ? On refait K-means sur les valeurs brutes
+val brut = new Pipeline().setStages(Array(assembleur, new KMeans().setK(3).setSeed(1).setFeaturesCol("brut"))).fit(df)
+brut.stages.last.asInstanceOf[KMeansModel].clusterCenters.foreach(c => println(c.toArray.map(v => f"$v%.1f").mkString("[", ", ", "]")))
+// doit afficher 3 centres (distance, montant, heure) : [1.6, 17.8, 14.0]   [14.4, 89.0, 14.0]   [4.8, 35.9, 14.0]
+// Explication : l'heure vaut 14.0 dans les 3 groupes : elle n'a joué aucun rôle. Sans normalisation, le montant en dollars décide de tout.
+//   On ne compare PAS les silhouettes avec et sans normalisation : elles ne sont pas calculées dans le même espace.
+
+// Bonus - les zones vues comme un graphe : quelles zones reçoivent le plus de courses ? (sans paquet supplémentaire)
+val zones = spark.read.option("header", "true").option("inferSchema", "true").csv("data/taxi_zone_lookup.csv")
+val aretes = df.select(col("PULocationID").as("src"), col("DOLocationID").as("dst"))
+aretes.groupBy("dst").count().withColumnRenamed("count", "inDegree").join(zones, col("dst") === zones("LocationID")).orderBy(desc("inDegree")).select("Zone", "inDegree").show(5, false)
+// doit afficher : Midtown Center 3588, Upper East Side South 3254, JFK Airport 2980, Upper East Side North 2936, Midtown East 2786
+// Explication : src = zone de départ, dst = zone d'arrivée ; inDegree = le nombre de courses qui ARRIVENT dans la zone.
+// Avec le paquet GraphFrames (PageRank) : voir jour2/commandes/commandes-demo-graphframes.txt
+
+:quit
