@@ -1,0 +1,92 @@
+# TP 11 - Le modèle de pourboire en temps réel, puis sous le capot : Catalyst, AQE, Tungsten (55 min) - toutes les commandes, avec les réponses
+# Énoncé : jour3/TP11_ml_streaming_catalyst.scala
+# Les lignes qui commencent par # (terminal) ou // (spark-shell) sont des commentaires : inutile de les taper.
+# Prérequis : le modèle sauvegardé hier au TP 7 (dossier out/modele_pourboire). Absent ? L'étape 2 dit quoi faire.
+
+# ===== TERMINAL 1 : le simulateur de courses =====
+#   Windows (PowerShell) :
+cd C:\formation\formation-spark-ml
+.venv\Scripts\python.exe scripts\stream_simulator.py courses --all --reset
+#   Linux, WSL2, macOS :
+cd ~/formation/formation-spark-ml
+.venv/bin/python scripts/stream_simulator.py courses --all --reset
+# doit afficher 30 lignes : courses-00000.json : … courses  …  courses-00029.json
+# Explication : --all écrit les 30 fichiers d'un coup dans stream/courses ; Spark les lira 3 par 3, comme s'ils arrivaient.
+
+# ===== TERMINAL 2 : spark-shell =====
+C:\formation\formation-spark-ml\spark4.ps1          # Windows, dans PowerShell
+bash ~/formation/formation-spark-ml/spark4.sh           # Linux, WSL2, macOS
+
+// ===== Dans spark-shell (après l'invite scala> : du Scala uniquement) =====
+import org.apache.spark.sql.{DataFrame, Row}
+import org.apache.spark.sql.functions._
+import org.apache.spark.sql.streaming.Trigger
+import org.apache.spark.ml.PipelineModel
+import org.apache.spark.ml.functions.vector_to_array
+spark.conf.set("spark.sql.shuffle.partitions", "4")
+Seq("out/checkpoints/tp11", "out/tp11").foreach(d => new scala.reflect.io.Directory(new java.io.File(d)).deleteRecursively())
+val zones = spark.read.option("header", "true").option("inferSchema", "true").csv("data/taxi_zone_lookup.csv").select(col("LocationID").as("PULocationID"), col("Borough"))
+
+// 1. La MÊME préparation qu'hier, écrite une seule fois dans une fonction
+def features(df: DataFrame): DataFrame = df.filter("trip_distance > 0 AND payment_type = 1").withColumn("heure", hour(col("tpep_pickup_datetime"))).join(zones, "PULocationID").withColumn("manhattan", (col("Borough") === "Manhattan").cast("double")).withColumn("nuit", (col("heure") >= 20 || col("heure") < 5).cast("double")).withColumn("label", (col("tip_amount") > 0).cast("double"))
+// Explication : le modèle doit recevoir en production exactement les colonnes qu'il a vues à l'entraînement.
+//   Une seule fonction pour les deux = aucun décalage possible.
+
+// 2. Recharger le modèle du TP 7
+new java.io.File("out/modele_pourboire").isDirectory     // doit afficher : true
+// false ? Le TP 7 n'a pas été terminé hier : taper   :load jour2/corriges/tp7_classification.scala   (2 à 3 minutes), puis reprendre ici.
+val modele = PipelineModel.load("out/modele_pourboire")
+// Explication : aucun réentraînement. Le pipeline complet d'hier (assembleur, mise à l'échelle, forêt d'arbres) est relu depuis le disque.
+
+// 3. Appliquer le modèle sur le FLUX
+val schema = spark.read.parquet("data/trips.parquet").schema
+val flux = spark.readStream.schema(schema).option("maxFilesPerTrigger", 3).json("stream/courses")
+val predictions = modele.transform(features(flux)).withColumn("p_pourboire", vector_to_array(col("probability"))(1)).select("tpep_pickup_datetime", "Borough", "label", "prediction", "p_pourboire")
+predictions.isStreaming
+// doit afficher : true
+// Explication : transform() fonctionne sur un flux comme sur une table. p_pourboire = la probabilité que le client laisse un pourboire.
+
+// 4. Comparer le taux prédit et le taux réel, par demi-heure et par arrondissement
+val suivi = predictions.withColumn("ts", col("tpep_pickup_datetime").cast("timestamp")).withWatermark("ts", "10 minutes").groupBy(window(col("ts"), "30 minutes"), col("Borough")).agg(count("*").as("courses"), round(avg("p_pourboire"), 3).as("taux_predit"), round(avg("label"), 3).as("taux_reel"))
+// Explication : taux prédit = la MOYENNE DES PROBABILITÉS (et non des 0 / 1). Le cast en timestamp est nécessaire : le watermark refuse le type sans fuseau.
+
+// 5. foreachBatch : pour chaque micro-batch, du code ordinaire (ici : écrire en Parquet et afficher un message)
+def traiter(batch: DataFrame, id: Long): Unit = { batch.write.mode("append").parquet("out/tp11/suivi"); val n = batch.count(); if (n > 0) println(s"micro-batch $id : $n fenêtres closes écrites") }
+val q = suivi.writeStream.outputMode("append").foreachBatch(traiter _).option("checkpointLocation", "out/checkpoints/tp11").trigger(Trigger.AvailableNow()).start()
+q.awaitTermination()
+// doit afficher une dizaine de lignes :  micro-batch 1 : 69 fenêtres closes écrites  …  micro-batch 10 : 55 fenêtres closes écrites
+val res = spark.read.parquet("out/tp11/suivi")
+res.filter("Borough = 'Manhattan'").select(date_format(col("window.start"), "dd/MM HH:mm").as("fenetre"), col("courses"), col("taux_predit"), col("taux_reel")).orderBy("fenetre").show(12)
+// doit afficher 12 demi-heures, par exemple : 15/01 08:00 | 64 courses | prédit 0.526 | réel 0.516
+res.select(round(avg(abs(col("taux_predit") - col("taux_reel"))), 3)).show()
+// doit afficher : 0.206
+// Explication : en moyenne, le taux prédit s'écarte du taux réel de 0,21. C'est beaucoup : chaque demi-heure ne contient que 30 à 70 courses.
+
+// 6. Catalyst : le même plan logique, que la source soit du CSV ou du Parquet
+def requete(df: DataFrame): DataFrame = df.filter("trip_distance > 10").groupBy("PULocationID").agg(avg("total_amount"))
+val csv = spark.read.option("header", "true").schema(schema).csv("data/trips.csv")
+val pq = spark.read.parquet("data/trips.parquet")
+requete(csv).explain("formatted")
+// chercher dans le plan : « Scan csv », « Batched: false », PushedFilters: [IsNotNull(trip_distance), GreaterThan(trip_distance,10.0)], ReadSchema avec 3 colonnes
+requete(pq).explain("formatted")
+// chercher dans le plan : « Scan parquet », « Batched: true », les mêmes PushedFilters et le même ReadSchema
+// Explication : dans les DEUX cas, Catalyst pousse le filtre vers la lecture et ne garde que 3 colonnes sur 19.
+//   La différence est physique : le CSV se lit ligne par ligne ; Parquet saute les colonnes inutiles et lit par paquets (Batched: true).
+def chrono[T](bloc: => T): Double = { val t = System.nanoTime; bloc; (System.nanoTime - t) / 1e9 }
+for ((nom, df) <- Seq("CSV" -> csv, "Parquet" -> pq)) println(f"$nom%-8s : ${(1 to 3).map(_ => chrono(requete(df).collect())).sum / 3}%.2f s par requête")
+// doit afficher deux temps, par exemple  CSV : 0.40 s   Parquet : 0.20 s   (vos valeurs seront différentes ; Parquet est 1,5 à 3 fois plus rapide)
+
+// 7. AQE : le plan est corrigé PENDANT l'exécution
+spark.conf.get("spark.sql.adaptive.enabled")      // doit afficher : true
+val r = requete(pq)
+r.collect()
+r.explain()
+// chercher dans le plan : « isFinalPlan=true » et « AQEShuffleRead coalesced »
+// Explication : après avoir vu la taille réelle des données, AQE a fusionné de petites partitions en une seule. Avant le collect(), le plan disait isFinalPlan=false.
+
+// 8. Tungsten : les opérateurs marqués *(1), *(2) sont compilés ensemble en un seul programme
+"""\*\((\d+)\)""".r.findAllMatchIn(r.queryExecution.executedPlan.toString).map(_.group(1)).toSet.size
+// doit afficher : 2
+// Explication : 2 blocs de « whole-stage codegen » : un avant le shuffle (lire, filtrer, pré-agréger), un après (finir l'agrégation).
+
+:quit

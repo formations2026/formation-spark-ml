@@ -1,0 +1,67 @@
+# TP 9 - Votre premier stream : le chiffre d'affaires par quartier, en direct (35 min) - toutes les commandes, avec les réponses
+# Énoncé : jour3/TP9_premier_stream.scala
+# Les lignes qui commencent par # (terminal) ou // (spark-shell) sont des commentaires : inutile de les taper.
+# Ce TP utilise DEUX terminaux : le terminal 1 fait arriver les courses, le terminal 2 les traite avec Spark.
+
+# ===== TERMINAL 1 : le simulateur, qui fait « arriver » les courses (un fichier toutes les 2 secondes, pendant 1 minute) =====
+# OÙ SE PLACER ? Dans le dossier créé par le git clone, puis lancer le simulateur avec le Python du dépôt :
+#   Windows (PowerShell) :
+cd C:\formation\formation-spark-ml
+.venv\Scripts\python.exe scripts\stream_simulator.py courses --reset
+#   Linux, WSL2, macOS :
+cd ~/formation/formation-spark-ml
+.venv/bin/python scripts/stream_simulator.py courses --reset
+# doit afficher une ligne toutes les 2 secondes : courses-00000.json : 500 courses (jusqu'à …)   puis courses-00001.json, etc.
+# Explication : le simulateur écrit 30 petits fichiers dans le dossier stream/courses du dépôt. En entreprise, ce serait Kafka.
+#   --reset vide le dossier avant de commencer. Laissez ce terminal ouvert et passez au terminal 2.
+
+# ===== TERMINAL 2 : spark-shell (ouvrir un SECOND terminal) =====
+C:\formation\formation-spark-ml\spark4.ps1          # Windows, dans PowerShell
+bash ~/formation/formation-spark-ml/spark4.sh           # Linux, WSL2, macOS
+# doit afficher : version 4.x, Scala version 2.13, puis l'invite  scala>
+
+// ===== Dans spark-shell (après l'invite scala> : du Scala uniquement) =====
+import org.apache.spark.sql.functions._
+import org.apache.spark.sql.streaming.Trigger
+new java.io.File("stream/courses").exists     // doit afficher : true     (false ? le simulateur du terminal 1 n'a pas démarré)
+spark.conf.set("spark.sql.shuffle.partitions", "4")
+// Explication : par défaut Spark découpe chaque agrégation en 200 partitions ; pour quelques milliers de lignes, 4 suffisent et c'est bien plus rapide.
+
+// 1. Un flux a besoin d'un schéma EXPLICITE : on le reprend des données d'hier
+val schema = spark.read.parquet("data/trips.parquet").schema
+val courses = spark.readStream.schema(schema).option("maxFilesPerTrigger", 2).json("stream/courses")
+courses.isStreaming
+// doit afficher : true
+// Explication : readStream au lieu de read. Le flux est sans fin : Spark ne peut pas le lire en entier pour deviner les types.
+//   maxFilesPerTrigger = 2 : Spark prend 2 fichiers à chaque passage (micro-batch), pour qu'on voie le flux avancer.
+
+// 2. Jointure avec les zones : un DataFrame ordinaire (statique), comme hier
+val zones = spark.read.option("header", "true").option("inferSchema", "true").csv("data/taxi_zone_lookup.csv")
+val enrichies = courses.join(zones.select(col("LocationID").as("PULocationID"), col("Borough")), "PULocationID")
+
+// 3. L'agrégation continue : nombre de courses et chiffre d'affaires par arrondissement, depuis le début du flux
+val parBorough = enrichies.groupBy("Borough").agg(count("*").as("courses"), round(sum("total_amount"), 2).as("ca"))
+// Explication : exactement le code d'un calcul classique. Rien ne tourne encore : il manque le « start ».
+
+// 4. Démarrer la requête : le tableau complet s'affiche dans la console toutes les 5 secondes
+new scala.reflect.io.Directory(new java.io.File("out/checkpoints/tp9")).deleteRecursively()     // affiche true ou false : sans importance
+val q = parBorough.writeStream.outputMode("complete").option("checkpointLocation", "out/checkpoints/tp9").format("console").option("truncate", "false").trigger(Trigger.ProcessingTime("5 seconds")).start()
+// doit afficher, toutes les 5 secondes :  Batch: 0  puis un tableau Borough / courses / ca ;  Batch: 1  avec des nombres plus grands ; etc.
+// Explication : start() rend la main tout de suite, la requête tourne en arrière-plan. outputMode("complete") = on réaffiche tout le tableau.
+//   La première ligne efface l'ancien checkpoint (la mémoire de la requête) pour repartir de zéro.
+q.awaitTermination(100000)     // à la fin, affiche false : la requête tournait encore, on l'arrête juste après
+// Explication : on regarde pendant 100 secondes (le temps que les 30 fichiers passent). L'invite scala> revient ensuite.
+// Le dernier tableau doit afficher : Manhattan 11880 courses, 298295.33 de CA ; Queens 1553 ; Brooklyn 989 ; Bronx 365 ; Staten Island 195 ; EWR 10
+q.stop()
+
+// 5. Le suivi de la requête
+val progres = q.recentProgress
+println(s"${progres.map(_.numInputRows).sum} courses traitées")
+// doit afficher : 14992 courses traitées     (30 fichiers d'environ 500 courses, lus 2 par 2 : 15 micro-batches)
+
+// Bonus - le même calcul en « batch », sur les mêmes fichiers : le résultat est-il le même ?
+spark.read.schema(schema).json("stream/courses").join(zones.select(col("LocationID").as("PULocationID"), col("Borough")), "PULocationID").groupBy("Borough").agg(count("*").as("courses")).orderBy(desc("courses")).show()
+// doit afficher exactement les mêmes nombres : Manhattan 11880, Queens 1553, Brooklyn 989, Bronx 365, Staten Island 195, EWR 10
+// Explication : le streaming de Spark est un calcul classique, refait par petits morceaux au fil de l'eau.
+
+:quit
