@@ -34,7 +34,7 @@ def features(df: DataFrame): DataFrame = df.filter("trip_distance > 0 AND paymen
 
 // 2. Recharger le modèle du TP 7
 new java.io.File("jour2/out/modele_pourboire").isDirectory     // doit afficher : true
-// false ? Le TP 7 n'a pas été terminé hier : taper   :load jour2/corriges/tp7_classification.scala   (2 à 3 minutes), puis reprendre ici.
+// false ? TP 7 non terminé : taper  :load scripts/Viz.scala  puis  :paste jour2/corriges/tp7_classification.scala  (2 à 3 min), et reprendre ici.
 val modele = PipelineModel.load("jour2/out/modele_pourboire")
 // Explication : aucun réentraînement. Le pipeline complet d'hier (assembleur, mise à l'échelle, forêt d'arbres) est relu depuis le disque.
 
