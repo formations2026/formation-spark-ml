@@ -1,5 +1,6 @@
 // TP 8 – Les familles de courses : K-means (corrigé Scala)
-// Dans spark-shell, à la racine du dépôt :   :load jour2/corriges/tp8_clustering.scala
+// Dans spark-shell, à la racine du dépôt :   :paste jour2/corriges/tp8_clustering.scala
+//   (:paste et non :load : :load lit le fichier ligne par ligne et coupe les instructions écrites sur plusieurs lignes)
 import org.apache.spark.sql.functions._
 import org.apache.spark.ml.Pipeline
 import org.apache.spark.ml.feature.{VectorAssembler, StandardScaler}

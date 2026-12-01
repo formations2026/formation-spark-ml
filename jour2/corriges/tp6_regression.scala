@@ -1,5 +1,6 @@
 // TP 6 – Prédire le montant d'une course (corrigé Scala)
-// Dans spark-shell, à la racine du dépôt :   :load jour2/corriges/tp6_regression.scala
+// Dans spark-shell, à la racine du dépôt :   :paste jour2/corriges/tp6_regression.scala
+//   (:paste et non :load : :load lit le fichier ligne par ligne et coupe les instructions écrites sur plusieurs lignes)
 import org.apache.spark.sql.functions._
 import org.apache.spark.ml.{Pipeline, PipelineModel, PipelineStage}
 import org.apache.spark.ml.feature.{StringIndexer, OneHotEncoder, VectorAssembler}

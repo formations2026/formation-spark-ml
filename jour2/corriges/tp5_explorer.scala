@@ -1,5 +1,6 @@
 // TP 5 – Explorer avant de prédire (corrigé Scala)
-// Dans spark-shell, à la racine du dépôt :   :load jour2/corriges/tp5_explorer.scala   → graphiques HTML dans jour2/out/tp5/
+// Dans spark-shell, à la racine du dépôt :   :paste jour2/corriges/tp5_explorer.scala   → graphiques HTML dans jour2/out/tp5/
+//   (:paste et non :load : :load lit le fichier ligne par ligne et coupe les instructions écrites sur plusieurs lignes)
 // Règle d'or : Spark ne dessine pas. On agrège (groupBy) ou on échantillonne (sample) DANS Spark,
 // puis on envoie un PETIT résultat au navigateur (Plotly.js, via scripts/Viz.scala).
 import org.apache.spark.sql.functions._
