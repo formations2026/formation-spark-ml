@@ -40,7 +40,7 @@ val arbre: PipelineModel = ???
 ???
 
 // ----- 6. Sauvegarder le meilleur pipeline, puis le recharger ---------------------------
-// Indice : modele.write.overwrite().save("out/modele_montant"), PipelineModel.load(...)
+// Indice : modele.write.overwrite().save("jour2/out/modele_montant"), PipelineModel.load(...)
 ???
 
 // ----- Bonus 1 – GBTRegressor fait-il mieux ? Et un arbre avec LA DISTANCE SEULE ? ------

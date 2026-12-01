@@ -7,12 +7,12 @@ import org.apache.spark.sql.functions._
 import org.apache.spark.sql.streaming.Trigger
 
 /** TP B3 – Le modèle de pourboire (TP 7) appliqué au flux de courses, en application autonome.
-  *   spark-submit --class fr.ambientit.spark.PourboireStream <jar> ../data ../stream/courses ../out/modele_pourboire ../out/appli
+  *   spark-submit --class fr.ambientit.spark.PourboireStream <jar> ../data ../stream/courses ../jour2/out/modele_pourboire ../out/appli
   * Arguments : dossier data, dossier du flux, modèle, dossier de sortie. Sans flux en direct : MODE=availableNow.
   */
 object PourboireStream {
   def main(args: Array[String]): Unit = {
-    val Array(base, flux, cheminModele, sortie) = args.padTo(4, null).zip(Array("data", "stream/courses", "out/modele_pourboire", "out/appli")).map { case (a, d) => Option(a).getOrElse(d) }
+    val Array(base, flux, cheminModele, sortie) = args.padTo(4, null).zip(Array("data", "stream/courses", "jour2/out/modele_pourboire", "out/appli")).map { case (a, d) => Option(a).getOrElse(d) }
     val spark = SparkSession.builder().appName("PourboireStream").getOrCreate()
     spark.sparkContext.setLogLevel("WARN")
     spark.conf.set("spark.sql.shuffle.partitions", "4")

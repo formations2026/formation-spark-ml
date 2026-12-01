@@ -55,11 +55,11 @@ val arbre = evaluer("Arbre (maxDepth=6)", new DecisionTreeRegressor().setLabelCo
 // Le message « netlib-blas … LoadLibrary failed » qui peut apparaître est sans conséquence : Spark utilise alors son calcul en Java.
 
 // 6. Sauvegarder le meilleur pipeline, puis le recharger
-arbre.write.overwrite().save("out/modele_montant")
-val recharge = PipelineModel.load("out/modele_montant")
+arbre.write.overwrite().save("jour2/out/modele_montant")
+val recharge = PipelineModel.load("jour2/out/modele_montant")
 println("Rechargé : " + recharge.stages.last.getClass.getSimpleName)
 // doit afficher : Rechargé : DecisionTreeRegressionModel
-// Explication : tout le pipeline est sauvegardé (préparation + modèle) dans le dossier out/modele_montant du dépôt.
+// Explication : tout le pipeline est sauvegardé (préparation + modèle) dans le dossier jour2/out/modele_montant du dépôt.
 
 // Bonus 1 - un modèle plus puissant, puis un arbre qui ne voit que la distance
 evaluer("GBT (20 itérations)", new GBTRegressor().setLabelCol("fare_amount").setMaxIter(20))

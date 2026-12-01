@@ -18,8 +18,8 @@ Alignez `sparkVersion` dans `build.sbt` sur `spark-shell --version`.
 
 - `Transformations.scala` : les fonctions métier, `DataFrame => DataFrame`, pures et testées (`caParZone`, `avecNomZone`, `featuresPourboire`).
 - `Top10Zones.scala` : `main` du TP B2 (lecture, transformations, affichage). Pas de `.master()` : il vient de `spark-submit`.
-- `PourboireStream.scala` : `main` du TP B3 : le modèle du TP 7 (`out/modele_pourboire`) appliqué au flux `stream/courses`
-  avec watermark, fenêtres de 30 min et `foreachBatch`. Arguments : `data stream/courses out/modele_pourboire out/appli` ; `MODE=availableNow` pour un run reproductible.
+- `PourboireStream.scala` : `main` du TP B3 : le modèle du TP 7 (`jour2/out/modele_pourboire`) appliqué au flux `stream/courses`
+  avec watermark, fenêtres de 30 min et `foreachBatch`. Arguments : `data stream/courses jour2/out/modele_pourboire out/appli` ; `MODE=availableNow` pour un run reproductible.
 - `TransformationsSpec.scala` : deux tests (agrégation, features du pourboire) sur des DataFrames de 3 lignes.
 
 ## TP B2 – Empaqueter le top 10 (40 min)
@@ -37,13 +37,13 @@ Bonus : le même JAR sur le cluster local (`bash ../jour1/TP3_cluster/start_clus
 
 ## TP B3 – Le modèle sur le flux, en application (45 min)
 
-Prérequis : `out/modele_pourboire` (corrigé Scala du TP 7 : `spark-shell -i jour2/corriges/tp7_classification.scala`).
+Prérequis : `jour2/out/modele_pourboire` (corrigé Scala du TP 7 : `spark-shell -i jour2/corriges/tp7_classification.scala`).
 
 1. Lire `PourboireStream.scala` : repérer les arguments, le chargement du modèle, le watermark, `foreachBatch`.
 2. Ajouter une alerte dans `traiter` : les fenêtres où `|taux_predit − taux_reel| > 0,25` sont affichées et écrites dans `<sortie>/alertes` (Parquet).
 3. Extraire ce filtre dans `Transformations.alertes(batch: DataFrame): DataFrame` et le tester sur 2 fenêtres construites avec `Seq(...).toDF`.
 4. `sbt package` ; dans un autre terminal `python scripts/stream_simulator.py courses --reset` ; puis
-   `spark-submit --class fr.ambientit.spark.PourboireStream <jar> ../data ../stream/courses ../out/modele_pourboire ../out/appli`.
+   `spark-submit --class fr.ambientit.spark.PourboireStream <jar> ../data ../stream/courses ../jour2/out/modele_pourboire ../out/appli`.
 5. Spark UI (port 4040), onglet *Structured Streaming* : débit d'entrée, durée des micro-batches.
 
 **Réussi si** : prédictions en continu, test vert, au moins une alerte affichée.

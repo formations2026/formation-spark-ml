@@ -68,12 +68,12 @@ val positifs = scores.filter("label = 1").count().toDouble
 val negatifs = scores.filter("label = 0").count().toDouble
 val roc = seuils.map { s => (scores.filter(col("p") >= s && col("label") === 0).count() / negatifs, scores.filter(col("p") >= s && col("label") === 1).count() / positifs) }
 val rocDf = spark.createDataFrame(roc.toSeq).toDF("fpr", "tpr")
-Viz.scatter(rocDf, "fpr", "tpr", f"Courbe ROC – pourboire (AUC = ${auc.evaluate(pred)}%.2f)", "out/tp7/roc.html", mode = "lines+markers")
-// doit afficher : Graphique écrit : …\out\tp7\roc.html     (à ouvrir dans le navigateur : dossier out\tp7 du dépôt)
+Viz.scatter(rocDf, "fpr", "tpr", f"Courbe ROC – pourboire (AUC = ${auc.evaluate(pred)}%.2f)", "jour2/out/tp7/roc.html", mode = "lines+markers")
+// doit afficher : Graphique écrit : …\jour2\out\tp7\roc.html     (à ouvrir dans le navigateur : dossier jour2\out\tp7 du dépôt)
 // Explication : vector_to_array(probability)(1) = la probabilité de la classe 1 (pourboire). Cette étape lance une centaine de petits calculs : 1 à 2 minutes.
 
 // 6. Sauvegarder le Random Forest (le TP 11 de demain le rechargera)
-rf.write.overwrite().save("out/modele_pourboire")
+rf.write.overwrite().save("jour2/out/modele_pourboire")
 // Explication : on garde le Random Forest même si le SVM a une AUC un peu meilleure : demain il faudra une PROBABILITÉ, que LinearSVC ne fournit pas.
 
 // Bonus - chercher les meilleurs réglages par validation croisée (12 entraînements : plusieurs minutes)
