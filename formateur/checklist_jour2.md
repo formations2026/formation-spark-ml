@@ -2,7 +2,7 @@
 
 ## J-1
 - [ ] Option Python : `pip install matplotlib seaborn` dans requirements.txt
-- [ ] `spark-shell -i jour2/corriges/tp6_regression.scala` lancé sur votre poste : RMSE arbre ≈ 4,67 $ (les chiffres des slides) ; `:load scripts/Viz.scala` + TP 5 : 4 fichiers HTML dans out/tp5/
+- [ ] `spark-shell -i jour2/corriges/tp6_regression.scala` lancé sur votre poste : RMSE arbre ≈ 4,67 $ (les chiffres des slides) ; `:load scripts/Viz.scala` + TP 5 : 4 fichiers HTML dans jour2/out/tp5/
 - [ ] GraphFrames Scala : `spark-shell --packages io.graphframes:graphframes-spark4_2.13:<version>` testé ; sinon démo en mode dégradé
 - [ ] GraphFrames testé : `pip install graphframes-py` + JAR `io.graphframes:graphframes-spark4_2.13` ; sinon prévoir la démo en mode dégradé (`groupBy`)
 - [ ] Slido / Kahoot : quiz flash (4 questions) et activité « quel type de problème ? » préparés (`quiz/quiz_jour2.md`)

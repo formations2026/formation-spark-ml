@@ -48,8 +48,8 @@ val svm: PipelineModel = ???
 // Pour chaque seuil : taux de vrais positifs et taux de faux positifs → un DataFrame (fpr, tpr) → Viz.scatter(..., mode = "lines+markers")
 ???
 
-// ----- 6. Sauvegarder le pipeline RANDOM FOREST dans out/modele_pourboire ----------------
-// rf.write.overwrite().save("out/modele_pourboire")
+// ----- 6. Sauvegarder le pipeline RANDOM FOREST dans jour2/out/modele_pourboire ----------------
+// rf.write.overwrite().save("jour2/out/modele_pourboire")
 // Pourquoi le Random Forest et pas LinearSVC, alors que leurs AUC sont presque égales ?
 // Le TP 11 a besoin d'une PROBABILITÉ (colonne probability), que LinearSVC ne fournit pas.
 ???

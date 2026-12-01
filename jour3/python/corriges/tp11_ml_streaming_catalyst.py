@@ -1,6 +1,6 @@
 # TP 11 – Le modèle de pourboire en temps réel + regarder sous le capot (Catalyst, Tungsten, AQE) (corrigé)
 #
-# Prérequis : le modèle du TP 7 (out/modele_pourboire). S'il n'existe pas, ce script l'entraîne (1 minute).
+# Prérequis : le modèle du TP 7 (jour2/out/modele_pourboire). S'il n'existe pas, ce script l'entraîne (1 minute).
 # Flux : python scripts/stream_simulator.py courses --all --reset   (ou en direct, sans --all, avec MODE=live)
 import os
 import shutil
@@ -32,8 +32,8 @@ def features(df):
 
 
 # %% 1. Recharger le modèle du TP 7 (ML persistence)… ou l'entraîner s'il manque
-if os.path.isdir("out/modele_pourboire"):
-    modele = PipelineModel.load("out/modele_pourboire")
+if os.path.isdir("jour2/out/modele_pourboire"):
+    modele = PipelineModel.load("jour2/out/modele_pourboire")
     print("Modèle du TP 7 rechargé")
 else:
     train = features(spark.read.parquet("data/trips.parquet"))
@@ -41,8 +41,8 @@ else:
         VectorAssembler(inputCols=["trip_distance", "heure", "passenger_count", "manhattan", "nuit"], outputCol="features_brutes"),
         StandardScaler(inputCol="features_brutes", outputCol="features"),
         RandomForestClassifier(numTrees=50, maxDepth=6, seed=1)]).fit(train)
-    modele.write().overwrite().save("out/modele_pourboire")
-    print("Modèle entraîné et sauvegardé dans out/modele_pourboire")
+    modele.write().overwrite().save("jour2/out/modele_pourboire")
+    print("Modèle entraîné et sauvegardé dans jour2/out/modele_pourboire")
 
 # %% 2. Appliquer le modèle sur le FLUX : transform() fonctionne sur un DataFrame en streaming
 schema = spark.read.parquet("data/trips.parquet").schema

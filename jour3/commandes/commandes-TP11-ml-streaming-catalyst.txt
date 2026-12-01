@@ -1,7 +1,7 @@
 # TP 11 - Le modèle de pourboire en temps réel, puis sous le capot : Catalyst, AQE, Tungsten (55 min) - toutes les commandes, avec les réponses
 # Énoncé : jour3/TP11_ml_streaming_catalyst.scala
 # Les lignes qui commencent par # (terminal) ou // (spark-shell) sont des commentaires : inutile de les taper.
-# Prérequis : le modèle sauvegardé hier au TP 7 (dossier out/modele_pourboire). Absent ? L'étape 2 dit quoi faire.
+# Prérequis : le modèle sauvegardé hier au TP 7 (dossier jour2/out/modele_pourboire). Absent ? L'étape 2 dit quoi faire.
 
 # ===== TERMINAL 1 : le simulateur de courses =====
 #   Windows (PowerShell) :
@@ -33,9 +33,9 @@ def features(df: DataFrame): DataFrame = df.filter("trip_distance > 0 AND paymen
 //   Une seule fonction pour les deux = aucun décalage possible.
 
 // 2. Recharger le modèle du TP 7
-new java.io.File("out/modele_pourboire").isDirectory     // doit afficher : true
+new java.io.File("jour2/out/modele_pourboire").isDirectory     // doit afficher : true
 // false ? Le TP 7 n'a pas été terminé hier : taper   :load jour2/corriges/tp7_classification.scala   (2 à 3 minutes), puis reprendre ici.
-val modele = PipelineModel.load("out/modele_pourboire")
+val modele = PipelineModel.load("jour2/out/modele_pourboire")
 // Explication : aucun réentraînement. Le pipeline complet d'hier (assembleur, mise à l'échelle, forêt d'arbres) est relu depuis le disque.
 
 // 3. Appliquer le modèle sur le FLUX

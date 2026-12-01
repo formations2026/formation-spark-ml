@@ -1,6 +1,6 @@
 // TP 11 – Le modèle de pourboire en temps réel + sous le capot : Catalyst, Tungsten, AQE (corrigé Scala)
 //
-// Prérequis : le modèle du TP 7 (out/modele_pourboire). S'il n'existe pas, ce script l'entraîne (1 minute).
+// Prérequis : le modèle du TP 7 (jour2/out/modele_pourboire). S'il n'existe pas, ce script l'entraîne (1 minute).
 // Flux : python scripts/stream_simulator.py courses --all --reset   (ou en direct, sans --all, avec MODE=live)
 import org.apache.spark.sql.{DataFrame, Row}
 import org.apache.spark.sql.functions._
@@ -26,14 +26,14 @@ def features(df: DataFrame): DataFrame =
     .withColumn("label", (col("tip_amount") > 0).cast("double"))
 
 // %% 2. Recharger le modèle du TP 7 (ML persistence)… ou l'entraîner s'il manque
-val modele = if (new java.io.File("out/modele_pourboire").isDirectory) {
-  println("Modèle du TP 7 rechargé"); PipelineModel.load("out/modele_pourboire")
+val modele = if (new java.io.File("jour2/out/modele_pourboire").isDirectory) {
+  println("Modèle du TP 7 rechargé"); PipelineModel.load("jour2/out/modele_pourboire")
 } else {
   val m = new Pipeline().setStages(Array(
     new VectorAssembler().setInputCols(Array("trip_distance", "heure", "passenger_count", "manhattan", "nuit")).setOutputCol("features_brutes"),
     new StandardScaler().setInputCol("features_brutes").setOutputCol("features"),
     new RandomForestClassifier().setNumTrees(50).setMaxDepth(6).setSeed(1))).fit(features(spark.read.parquet("data/trips.parquet")))
-  m.write.overwrite().save("out/modele_pourboire"); println("Modèle entraîné et sauvegardé dans out/modele_pourboire"); m
+  m.write.overwrite().save("jour2/out/modele_pourboire"); println("Modèle entraîné et sauvegardé dans jour2/out/modele_pourboire"); m
 }
 
 // %% 3. Appliquer le modèle sur le FLUX : transform() fonctionne sur un DataFrame en streaming

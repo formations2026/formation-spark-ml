@@ -1,6 +1,6 @@
 // Viz – « Spark agrège, le navigateur dessine » : des graphiques Plotly.js écrits en HTML depuis Scala.
 // Dans spark-shell :   :load scripts/Viz.scala
-// Puis : Viz.bar(df, "x", "y", "Titre", "out/tp5/1.html")  → ouvrir le fichier dans un navigateur.
+// Puis : Viz.bar(df, "x", "y", "Titre", "jour2/out/tp5/1.html")  → ouvrir le fichier dans un navigateur.
 // Plotly.js est fourni dans scripts/plotly.min.js (aucun accès internet nécessaire).
 import org.apache.spark.sql.DataFrame
 

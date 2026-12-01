@@ -4,10 +4,10 @@
 //  Objectif  : trouver 3 faits dans les données qui guideront nos modèles de l'après-midi.
 //  Règle d'or : Spark ne dessine pas. On AGRÈGE (groupBy) ou on ÉCHANTILLONNE (sample) dans Spark,
 //  puis on envoie un petit résultat au navigateur : scripts/Viz.scala écrit des graphiques Plotly en HTML.
-//  Réussi si : 4 graphiques dans out/tp5/ et 3 observations écrites.
+//  Réussi si : 4 graphiques dans jour2/out/tp5/ et 3 observations écrites.
 //
 //  Avant de commencer, dans spark-shell :   :load scripts/Viz.scala
-//    Viz.bar(df, "x", "y", "Titre", "out/tp5/1.html")        Viz.scatter(df, "x", "y", "Titre", "fichier.html")
+//    Viz.bar(df, "x", "y", "Titre", "jour2/out/tp5/1.html")        Viz.scatter(df, "x", "y", "Titre", "fichier.html")
 //    Viz.heatmap(df, "x", "y", "z", "Titre", "fichier.html", etiquettesY = Seq(...))
 // =====================================================================================
 import org.apache.spark.sql.DataFrame
@@ -22,7 +22,7 @@ trips.cache().count()
 // ----- 1. Distribution des montants payés (total_amount) : histogramme -----------------
 // Indice : une colonne tranche = floor(total_amount / 5) * 5, puis groupBy("tranche").count(), puis Viz.bar
 val tranches: DataFrame = ???
-// Viz.bar(tranches, "tranche", "count", "Distribution des montants", "out/tp5/1_histogramme.html")
+// Viz.bar(tranches, "tranche", "count", "Distribution des montants", "jour2/out/tp5/1_histogramme.html")
 
 // ----- 2. Tarif du compteur (fare_amount, sans pourboire ni taxes) selon la distance : nuage de points sur un ÉCHANTILLON
 // Indice : trips.sample(0.03, seed = 1), puis Viz.scatter. Limiter les axes avec
@@ -45,5 +45,5 @@ val ech: DataFrame = ???
 // 2. ...
 // 3. ...
 
-// ----- Bonus – ouvrez out/tp5/2_nuage.html : le graphique est interactif (zoom, survol). ---
+// ----- Bonus – ouvrez jour2/out/tp5/2_nuage.html : le graphique est interactif (zoom, survol). ---
 // Ajoutez une 3e dimension : la couleur selon l'arrondissement (modifiez Viz.scatter, ou écrivez votre propre trace).

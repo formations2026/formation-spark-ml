@@ -1,5 +1,5 @@
 # TP 7 – Ce client laissera-t-il un pourboire ? Classification avec Spark ML (corrigé)
-# Lancer : python jour2/python/corriges/tp7_classification.py   → courbe ROC dans out/tp7/
+# Lancer : python jour2/python/corriges/tp7_classification.py   → courbe ROC dans jour2/out/tp7/
 import os
 import matplotlib
 matplotlib.use("Agg")
@@ -14,7 +14,7 @@ from pyspark.ml.tuning import CrossValidator, ParamGridBuilder
 
 spark = SparkSession.builder.appName("TP7-classification").master("local[*]").getOrCreate()
 spark.sparkContext.setLogLevel("ERROR")
-os.makedirs("out/tp7", exist_ok=True)
+os.makedirs("jour2/out/tp7", exist_ok=True)
 
 # %% 1. Les données : paiements par CARTE uniquement (les pourboires en espèces ne sont pas enregistrés)
 #    label = 1 si pourboire, 0 sinon
@@ -62,11 +62,11 @@ plt.figure(figsize=(5, 5))
 plt.plot(fpr, tpr, label=f"Random Forest (AUC = {auc.evaluate(rf_pred):.2f})")
 plt.plot([0, 1], [0, 1], "--", color="gray", label="Hasard (AUC = 0,5)")
 plt.xlabel("Taux de faux positifs"); plt.ylabel("Taux de vrais positifs (rappel)"); plt.legend(); plt.title("Courbe ROC – pourboire")
-plt.tight_layout(); plt.savefig("out/tp7/roc.png"); plt.close()
-print("Courbe ROC : out/tp7/roc.png")
+plt.tight_layout(); plt.savefig("jour2/out/tp7/roc.png"); plt.close()
+print("Courbe ROC : jour2/out/tp7/roc.png")
 
 # %% 6. Sauvegarder le meilleur pipeline
-rf_model.write().overwrite().save("out/modele_pourboire")
+rf_model.write().overwrite().save("jour2/out/modele_pourboire")
 
 # %% Bonus – CrossValidator : chercher les meilleurs hyperparamètres (3 plis × 4 combinaisons = 12 entraînements)
 grille = (ParamGridBuilder()

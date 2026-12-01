@@ -46,8 +46,8 @@ dt_pred.select("trip_distance", "heure", "Borough", "fare_amount", F.round("pred
 print("\n".join(dt_model.stages[-1].toDebugString.splitlines()[:4]))   # « If (feature 0 <= 5.96) » : la distance d'abord
 
 # %% 6. Sauvegarder le meilleur pipeline, puis le recharger (ML persistence)
-dt_model.write().overwrite().save("out/modele_montant")
-recharge = PipelineModel.load("out/modele_montant")
+dt_model.write().overwrite().save("jour2/out/modele_montant")
+recharge = PipelineModel.load("jour2/out/modele_montant")
 print("Modèle rechargé :", type(recharge.stages[-1]).__name__)
 
 # %% Bonus 1 – GBTRegressor : des arbres en série, chacun corrige les erreurs du précédent (plus long)

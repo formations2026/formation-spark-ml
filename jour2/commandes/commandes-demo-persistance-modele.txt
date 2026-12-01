@@ -1,5 +1,5 @@
 # Démonstration - Sauvegarder un modèle, puis le recharger (slide « Sauvegarder un modèle et changer de langage »)
-# À faire APRÈS le TP 6 : le modèle out/modele_montant doit exister.
+# À faire APRÈS le TP 6 : le modèle jour2/out/modele_montant doit exister.
 # Les lignes qui commencent par # (terminal) ou // (spark-shell) sont des commentaires : inutile de les taper.
 
 # ===== Dans le terminal =====
@@ -21,13 +21,13 @@ import org.apache.spark.sql.functions._
 import org.apache.spark.ml.PipelineModel
 
 // 1. Le modèle du TP 6 est-il sur le disque ?
-new java.io.File("out/modele_montant").exists      // doit afficher : true     (false ? refaire l'étape 6 du TP 6)
-new java.io.File("out/modele_montant").list().sorted.mkString(", ")
+new java.io.File("jour2/out/modele_montant").exists      // doit afficher : true     (false ? refaire l'étape 6 du TP 6)
+new java.io.File("jour2/out/modele_montant").list().sorted.mkString(", ")
 // doit afficher : metadata, stages
 // Explication : metadata = la description du pipeline (JSON) ; stages = un sous-dossier par étape (indexeur, encodeur, assembleur, arbre).
 
 // 2. Recharger le pipeline dans cette NOUVELLE session : aucun réentraînement
-val modele = PipelineModel.load("out/modele_montant")
+val modele = PipelineModel.load("jour2/out/modele_montant")
 modele.stages.map(_.getClass.getSimpleName).mkString(" -> ")
 // doit afficher : StringIndexerModel -> OneHotEncoderModel -> VectorAssembler -> DecisionTreeRegressionModel
 
@@ -38,6 +38,6 @@ modele.transform(nouvelles).select(col("trip_distance"), col("heure"), col("Boro
 // Explication : le pipeline rechargé refait toute la préparation (indexeur, encodeur, assembleur) avant de prédire :
 //   on lui donne les colonnes brutes, exactement comme à l'entraînement.
 
-// 4. Le même dossier se recharge tel quel en Python : PipelineModel.load("out/modele_montant") dans PySpark.
+// 4. Le même dossier se recharge tel quel en Python : PipelineModel.load("jour2/out/modele_montant") dans PySpark.
 
 :quit

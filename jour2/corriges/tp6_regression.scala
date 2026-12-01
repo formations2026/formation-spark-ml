@@ -39,8 +39,8 @@ val arbre = evaluer("Arbre (maxDepth=6)",  new DecisionTreeRegressor().setLabelC
 println(arbre.stages.last.asInstanceOf[org.apache.spark.ml.regression.DecisionTreeRegressionModel].toDebugString.linesIterator.take(6).mkString("\n"))
 
 // %% 6. Sauvegarder le meilleur pipeline, puis le recharger
-arbre.write.overwrite().save("out/modele_montant")
-val recharge = PipelineModel.load("out/modele_montant")
+arbre.write.overwrite().save("jour2/out/modele_montant")
+val recharge = PipelineModel.load("jour2/out/modele_montant")
 println("Rechargé : " + recharge.stages.last.getClass.getSimpleName)
 
 // %% Bonus 1 – GBTRegressor, et un arbre avec la distance seule

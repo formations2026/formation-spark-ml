@@ -50,11 +50,11 @@ val roc = seuils.map { s =>
   (fpr, tpr)
 }
 val rocDf = spark.createDataFrame(roc.toSeq).toDF("fpr", "tpr")
-Viz.scatter(rocDf, "fpr", "tpr", f"Courbe ROC – pourboire (AUC = ${auc.evaluate(pred)}%.2f)", "out/tp7/roc.html", mode = "lines+markers")
+Viz.scatter(rocDf, "fpr", "tpr", f"Courbe ROC – pourboire (AUC = ${auc.evaluate(pred)}%.2f)", "jour2/out/tp7/roc.html", mode = "lines+markers")
 
 // %% 6. Sauvegarder le Random Forest : le TP 11 a besoin d'une PROBABILITÉ, que LinearSVC ne fournit pas
-rf.write.overwrite().save("out/modele_pourboire")
-println("Modèle sauvegardé dans out/modele_pourboire")
+rf.write.overwrite().save("jour2/out/modele_pourboire")
+println("Modèle sauvegardé dans jour2/out/modele_pourboire")
 
 // %% Bonus – CrossValidator + ParamGridBuilder (3 plis × 4 combinaisons = 12 entraînements : c'est plus long)
 import org.apache.spark.ml.tuning.{CrossValidator, ParamGridBuilder}

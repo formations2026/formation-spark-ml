@@ -25,7 +25,7 @@ def features(df: DataFrame): DataFrame =
     .join(zones, "PULocationID")
     ???
 
-// ----- 2. Recharger le modèle du TP 7 : PipelineModel.load("out/modele_pourboire") ----------
+// ----- 2. Recharger le modèle du TP 7 : PipelineModel.load("jour2/out/modele_pourboire") ----------
 // S'il n'existe pas (ou si vous y avez sauvegardé le LinearSVC), réentraînez le Random Forest du TP 7
 // et sauvegardez-le à cet endroit : le TP a besoin de la colonne probability.
 val modele: PipelineModel = ???

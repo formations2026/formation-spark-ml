@@ -33,29 +33,29 @@ println(s"Courses : ${trips.count()}")
 
 // 3. Graphique 1 - la distribution des montants : Spark compte par tranche de 5 $
 val tranches = trips.withColumn("tranche", (floor(col("total_amount") / 5) * 5).cast("int")).groupBy("tranche").count().filter("tranche < 150").orderBy("tranche")
-Viz.bar(tranches, "tranche", "count", "Distribution des montants ($, par tranche de 5)", "out/tp5/1_histogramme.html")
-// doit afficher : Graphique écrit : …\out\tp5\1_histogramme.html
+Viz.bar(tranches, "tranche", "count", "Distribution des montants ($, par tranche de 5)", "jour2/out/tp5/1_histogramme.html")
+// doit afficher : Graphique écrit : …\jour2\out\tp5\1_histogramme.html
 // Explication : 120 000 lignes deviennent une trentaine de barres. C'est ce petit résultat qu'on envoie au navigateur.
 
 // 4. Graphique 2 - le tarif selon la distance : nuage de points sur un ÉCHANTILLON de 3 %
 val ech = trips.sample(0.03, seed = 1).select("trip_distance", "fare_amount")
-Viz.scatter(ech, "trip_distance", "fare_amount", "Tarif selon la distance (échantillon 3 %)", "out/tp5/2_nuage.html", layout = ", xaxis:{range:[0,30], title:\"Distance (miles)\"}, yaxis:{range:[0,120], title:\"Tarif ($)\"}")
-// doit afficher : Graphique écrit : …\out\tp5\2_nuage.html
+Viz.scatter(ech, "trip_distance", "fare_amount", "Tarif selon la distance (échantillon 3 %)", "jour2/out/tp5/2_nuage.html", layout = ", xaxis:{range:[0,30], title:\"Distance (miles)\"}, yaxis:{range:[0,120], title:\"Tarif ($)\"}")
+// doit afficher : Graphique écrit : …\jour2\out\tp5\2_nuage.html
 // Explication : on ne dessine jamais 120 000 points (encore moins 3 milliards) : sample(0.03) en garde environ 3 600.
 
 // 5. Graphique 3 - les courses par jour de la semaine et par heure : carte de chaleur
 val jh = trips.groupBy("jour_semaine", "heure").count()
-Viz.heatmap(jh, "heure", "jour_semaine", "count", "Courses par jour et par heure", "out/tp5/3_heatmap.html", etiquettesY = Seq("Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"))
-// doit afficher : Graphique écrit : …\out\tp5\3_heatmap.html      (7 jours × 24 heures = 168 cases)
+Viz.heatmap(jh, "heure", "jour_semaine", "count", "Courses par jour et par heure", "jour2/out/tp5/3_heatmap.html", etiquettesY = Seq("Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"))
+// doit afficher : Graphique écrit : …\jour2\out\tp5\3_heatmap.html      (7 jours × 24 heures = 168 cases)
 
 // 6. Graphique 4 - le montant moyen par arrondissement de départ
 val parBorough = trips.groupBy("Borough").agg(round(avg("total_amount"), 2).as("montant_moyen"), count("*").as("courses")).orderBy(desc("montant_moyen"))
 parBorough.show()
 // doit afficher un tableau de 6 lignes, la première : Queens | 49.37 | 12347   puis Manhattan | 25.12 | 95006
-Viz.bar(parBorough, "Borough", "montant_moyen", "Montant moyen par arrondissement de départ", "out/tp5/4_borough.html")
-// doit afficher : Graphique écrit : …\out\tp5\4_borough.html
+Viz.bar(parBorough, "Borough", "montant_moyen", "Montant moyen par arrondissement de départ", "jour2/out/tp5/4_borough.html")
+// doit afficher : Graphique écrit : …\jour2\out\tp5\4_borough.html
 
-// 7. Ouvrir les 4 graphiques : dans l'Explorateur de fichiers, dossier out\tp5 du dépôt, double-cliquer sur chaque .html
+// 7. Ouvrir les 4 graphiques : dans l'Explorateur de fichiers, dossier jour2\out\tp5 du dépôt, double-cliquer sur chaque .html
 //    (ils s'ouvrent dans le navigateur, sans connexion internet ; on peut zoomer et survoler les points)
 
 // 8. Les 3 observations à noter (réponse)

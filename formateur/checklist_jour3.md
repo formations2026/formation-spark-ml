@@ -3,7 +3,7 @@
 ## J-1
 - [ ] `python scripts/stream_simulator.py courses --reset` et `logs --reset` testés en direct sur votre poste
 - [ ] Les 3 corrigés du J3 exécutés (avec `--all`) : alerte /payment 8h22–8h25 au TP 10, CSV ≈ 0,42 s / Parquet ≈ 0,14 s au TP 11
-- [ ] `out/modele_pourboire` présent (TP 7) sur votre poste pour la démonstration du TP 11
+- [ ] `jour2/out/modele_pourboire` présent (TP 7) sur votre poste pour la démonstration du TP 11
 - [ ] Quiz flash et atelier Lambda / Kappa prêts (`quiz/quiz_jour3.md`)
 - [ ] Rappel Digiforma : QCM + satisfaction envoyés automatiquement à 16h
 
